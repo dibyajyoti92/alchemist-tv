@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.json.JSONException;
 import org.junit.Test;
 
 public class TastemakerPiecesTest {
@@ -39,7 +41,7 @@ public class TastemakerPiecesTest {
     }
 
     @Test
-    public void keepsLandscapeImagesOnly() {
+    public void keepsLandscapeImagesOnly() throws Exception {
         String json = "[" + row(ID, "image", 2944, 1648) + "," + row(ID2, "image", 928, 1232) + ","
                 + row("aaaaaaaa-0000-0000-0000-000000000001", "image", 1000, 1000) + ","
                 + row("aaaaaaaa-0000-0000-0000-000000000002", "video", 1920, 1080) + "]";
@@ -51,7 +53,7 @@ public class TastemakerPiecesTest {
     }
 
     @Test
-    public void dropsUnsafeOrMissingIds() {
+    public void dropsUnsafeOrMissingIds() throws Exception {
         String json = "[" + row("../etc", "image", 2944, 1648) + "," + row(null, "image", 2944, 1648) + ","
                 + "{\"kind\":\"image\",\"width\":2944,\"height\":1648,\"original_url\":\"/a.png\"},"
                 + row(ID, "image", 2944, 1648) + "]";
@@ -61,7 +63,7 @@ public class TastemakerPiecesTest {
     }
 
     @Test
-    public void skipsMalformedElementsAndEmptyUrls() {
+    public void skipsMalformedElementsAndEmptyUrls() throws Exception {
         String noUrl = "{\"id\":\"" + ID2 + "\",\"kind\":\"image\",\"width\":2944,\"height\":1648,\"original_url\":\"\"}";
         List<TastemakerPieces.Piece> kept = TastemakerPieces.parse("[7,null," + noUrl + "," + row(ID, "image", 2944, 1648) + "]");
         assertEquals(1, kept.size());
@@ -69,7 +71,7 @@ public class TastemakerPiecesTest {
     }
 
     @Test
-    public void missingTitleBecomesEmpty() {
+    public void missingTitleBecomesEmpty() throws Exception {
         String json = "[{\"id\":\"" + ID + "\",\"kind\":\"image\",\"width\":2944,\"height\":1648,\"original_url\":\"/a.png\"}]";
         assertEquals("", TastemakerPieces.parse(json).get(0).title);
     }
@@ -81,9 +83,29 @@ public class TastemakerPiecesTest {
     }
 
     @Test
-    public void malformedJsonGivesEmptyList() {
-        assertTrue(TastemakerPieces.parse("{").isEmpty());
-        assertTrue(TastemakerPieces.parse(null).isEmpty());
+    public void malformedJsonThrows() {
+        for (String body : new String[] {"{", "<html>502 Bad Gateway</html>", "{}", null}) {
+            try {
+                TastemakerPieces.parse(body);
+                fail("expected JSONException for " + body);
+            } catch (JSONException expected) {
+                // a bad body must abort the sync, not look like an empty gallery
+            }
+        }
+    }
+
+    @Test
+    public void emptyArrayGivesEmptyList() throws Exception {
+        assertTrue(TastemakerPieces.parse("[]").isEmpty());
+    }
+
+    @Test
+    public void jsonNullStringsAreTreatedAsMissing() throws Exception {
+        String nullTitle = "{\"id\":\"" + ID + "\",\"title\":null,\"kind\":\"image\",\"width\":2944,\"height\":1648,\"original_url\":\"/a.png\"}";
+        String nullUrl = "{\"id\":\"" + ID2 + "\",\"title\":\"t\",\"kind\":\"image\",\"width\":2944,\"height\":1648,\"original_url\":null}";
+        List<TastemakerPieces.Piece> kept = TastemakerPieces.parse("[" + nullTitle + "," + nullUrl + "]");
+        assertEquals(1, kept.size());
+        assertEquals("", kept.get(0).title);
     }
 
     @Test

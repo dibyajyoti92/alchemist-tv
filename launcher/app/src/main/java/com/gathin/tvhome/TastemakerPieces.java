@@ -1,13 +1,13 @@
 package com.gathin.tvhome;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -49,26 +49,32 @@ final class TastemakerPieces {
         }
     }
 
-    /** Landscape images from the list, in input order (newest first); a bad list gives none, a bad element is skipped. */
-    static List<Piece> parse(String json) {
+    /**
+     * Landscape images from the list, in input order (newest first). A body that is not a JSON array throws,
+     * so a malformed or truncated response aborts the sync instead of looking like an empty gallery (which
+     * would delete the whole cache); a valid {@code []} gives an empty list and a bad element is skipped.
+     */
+    static List<Piece> parse(String json) throws JSONException {
+        if (json == null) throw new JSONException("no body");
         List<Piece> pieces = new ArrayList<>();
-        try {
-            JSONArray array = new JSONArray(json);
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject row = array.optJSONObject(i);
-                if (row == null || !"image".equals(row.optString("kind"))) continue;
-                String id = row.optString("id", "");
-                String url = row.optString("original_url", "");
-                int width = row.optInt("width");
-                int height = row.optInt("height");
-                if (!SAFE_ID.matcher(id).matches() || url.isEmpty() || height <= 0
-                        || (double) width / height < MIN_ASPECT) continue;
-                pieces.add(new Piece(id, row.optString("title", ""), absoluteUrl(url), width, height));
-            }
-        } catch (Exception e) {
-            return Collections.emptyList();
+        JSONArray array = new JSONArray(json);
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject row = array.optJSONObject(i);
+            if (row == null || !"image".equals(text(row, "kind"))) continue;
+            String id = text(row, "id");
+            String url = text(row, "original_url");
+            int width = row.optInt("width");
+            int height = row.optInt("height");
+            if (!SAFE_ID.matcher(id).matches() || url.isEmpty() || height <= 0
+                    || (double) width / height < MIN_ASPECT) continue;
+            pieces.add(new Piece(id, text(row, "title"), absoluteUrl(url), width, height));
         }
         return pieces;
+    }
+
+    // Android's optString returns "null" for a JSON null; stock org.json returns the fallback.
+    private static String text(JSONObject row, String key) {
+        return row.isNull(key) ? "" : row.optString(key, "");
     }
 
     static String absoluteUrl(String relativeOrAbsolute) {
