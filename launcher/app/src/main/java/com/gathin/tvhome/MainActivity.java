@@ -3110,6 +3110,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         navSearch.setOnClickListener(v -> openSearch());
         View navRefresh = findViewById(R.id.navRefresh);
         navRefresh.setOnClickListener(v -> wallpaperPlayer.next());
+        navRefresh.setOnLongClickListener(v -> {
+            showSourceMenu(v);
+            return true;
+        });
         // Left and Right stop at the ends through nextFocus* in header_alchemist; Up has nowhere to go, and
         // Down goes back to the dock tile Up came from.
         View.OnKeyListener navKeys = (v, keyCode, event) -> {
@@ -3123,6 +3127,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         for (View item : new View[]{navHome, navApps, navInputs, navSearch, navRefresh, navSettings}) {
             item.setOnKeyListener(navKeys);
         }
+    }
+
+    /**
+     * Hold OK on the refresh button: Tastemaker, Wallhaven or Both, the current one checked. A pick is saved, the
+     * rotation switches to it with the next picture at once, and a sync starts when that feed is due.
+     */
+    private void showSourceMenu(View anchor) {
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (200 * density));
+        String current = WallpaperSources.chosen(this);
+        View focus = null;
+        String[] sources = {WallpaperSources.TASTEMAKER, WallpaperSources.WALLHAVEN, WallpaperSources.BOTH};
+        int[] titles = {R.string.source_tastemaker, R.string.source_wallhaven, R.string.source_both};
+        for (int i = 0; i < sources.length; i++) {
+            String source = sources[i];
+            addSettingsMenuRow(rows, popup, titles[i], () -> {
+                WallpaperSources.save(this, source);
+                wallpaperPlayer.useSource(WallpaperSources.effective(this));
+                TastemakerSync.maybeRun(this, config);
+            });
+            View row = rows.getChildAt(rows.getChildCount() - 1);
+            ImageView check = row.findViewById(R.id.icon);
+            check.setImageResource(R.drawable.library_check);
+            check.setImageTintList(null);
+            check.setVisibility(source.equals(current) ? View.VISIBLE : View.INVISIBLE);
+            if (source.equals(current)) focus = row;
+        }
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
+        dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        (focus != null ? focus : rows.getChildAt(0)).requestFocus();
     }
 
     /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */
