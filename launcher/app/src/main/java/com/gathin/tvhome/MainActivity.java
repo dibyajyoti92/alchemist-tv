@@ -2831,7 +2831,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         View anchor = inputsAnchor();
-        boolean underGear = anchor != btnInputs && anchor != navInputs;   // grows inward from the right
+        boolean underGear = anchor != btnInputs;   // the gear or the fork header's "inputs": grows inward from the right
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
 
