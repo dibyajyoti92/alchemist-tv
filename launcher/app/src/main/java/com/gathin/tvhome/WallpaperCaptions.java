@@ -3,10 +3,13 @@ package com.gathin.tvhome;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Names for a wallpaper collection (wallpaper_captions): {@code wallpapers/captions.txt}, one
@@ -43,5 +46,23 @@ final class WallpaperCaptions {
         } catch (Exception e) {
             return Collections.emptyMap();
         }
+    }
+
+    /**
+     * captions.txt after a sync: a theme's own lines stay; a synced feed's line ({@code tm-}/{@code wh-}) stays
+     * while its picture is in {@code present} and no {@code fresh} line replaces it; then the fresh lines.
+     */
+    static List<String> merge(List<String> existing, List<String> fresh, Set<String> present) {
+        Set<String> replaced = new HashSet<>();
+        for (String line : fresh) replaced.add(line.substring(0, Math.max(0, line.indexOf('\t'))));
+        List<String> all = new ArrayList<>();
+        for (String line : existing) {
+            int tab = line.indexOf('\t');
+            String file = tab < 0 ? "" : line.substring(0, tab);
+            boolean synced = line.startsWith("tm-") || line.startsWith(Wallhaven.PREFIX);
+            if (!synced || (present.contains(file) && !replaced.contains(file))) all.add(line);
+        }
+        all.addAll(fresh);
+        return all;
     }
 }

@@ -1,0 +1,115 @@
+package com.gathin.tvhome;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Random 4K general, safe-for-work pictures from Wallhaven as a rolling set of {@code wh-<id>.jpg} wallpapers:
+ * parses the search answer, picks what to download and which old files to drop. No Android types, so it is
+ * tested on the JVM.
+ */
+final class Wallhaven {
+    /** General only (not anime, not people), SFW only, exactly 3840x2160 at 16:9, in random order. */
+    static final String SEARCH_URL = "https://wallhaven.cc/api/v1/search?categories=100&purity=100"
+            + "&resolutions=3840x2160&ratios=16x9&sorting=random";
+    static final int MAX_DOWNLOADS = 10;
+    static final int MAX_FILES = 30;
+    static final long MAX_BYTES = 20L * 1024 * 1024;
+    private static final Pattern SAFE_ID = Pattern.compile("^[a-z0-9]{4,10}$");
+    private static final String HOST = "https://w.wallhaven.cc/";
+    static final String PREFIX = "wh-";
+    private static final String SUFFIX = ".jpg";
+
+    private Wallhaven() { }
+
+    static final class Wall {
+        final String id, url;
+
+        Wall(String id, String url) {
+            this.id = id;
+            this.url = url;
+        }
+    }
+
+    /**
+     * The rows that are still 3840x2160, general, SFW, from Wallhaven's image host and at most 20 MB, whatever
+     * the query asked for. A body without a {@code data} array throws, so a broken answer aborts the sync and
+     * deletes nothing.
+     */
+    static List<Wall> parse(String json) throws JSONException {
+        if (json == null) throw new JSONException("no body");
+        JSONArray data = new JSONObject(json).getJSONArray("data");
+        List<Wall> walls = new ArrayList<>();
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject row = data.optJSONObject(i);
+            if (row == null) continue;
+            String id = row.optString("id", "");
+            String path = row.optString("path", "");
+            long size = row.optLong("file_size", -1);
+            if (!"3840x2160".equals(row.optString("resolution")) || !"general".equals(row.optString("category"))
+                    || !"sfw".equals(row.optString("purity")) || !SAFE_ID.matcher(id).matches()
+                    || !path.startsWith(HOST) || size <= 0 || size > MAX_BYTES) continue;
+            walls.add(new Wall(id, path));
+        }
+        return walls;
+    }
+
+    static String fileName(String id) {
+        return PREFIX + id + SUFFIX;
+    }
+
+    /** Ids of the finished {@code wh-<id>.jpg} files; other names are ignored. */
+    static Set<String> cachedIds(String[] fileNames) {
+        Set<String> ids = new HashSet<>();
+        if (fileNames == null) return ids;
+        for (String name : fileNames) {
+            if (name == null || !name.startsWith(PREFIX) || !name.endsWith(SUFFIX)) continue;
+            String id = name.substring(PREFIX.length(), name.length() - SUFFIX.length());
+            if (SAFE_ID.matcher(id).matches()) ids.add(id);
+        }
+        return ids;
+    }
+
+    /** Due 6 hours after the last good sync, or at once while fewer than {@link #MAX_DOWNLOADS} are cached. */
+    static boolean due(long nowMs, long lastOkMs, int cached, long intervalMs) {
+        return cached < MAX_DOWNLOADS || nowMs - lastOkMs >= intervalMs;
+    }
+
+    /** Up to {@code max} found pictures that are not cached yet (each id once), in the answer's random order. */
+    static List<Wall> toDownload(List<Wall> found, Set<String> cached, int max) {
+        List<Wall> picked = new ArrayList<>();
+        Set<String> seen = new HashSet<>(cached);
+        for (Wall wall : found) {
+            if (picked.size() >= max) break;
+            if (seen.add(wall.id)) picked.add(wall);
+        }
+        return picked;
+    }
+
+    /** The oldest names (by modification time) beyond the newest {@code keep}; ties go by name. */
+    static List<String> oldest(Map<String, Long> modified, int keep) {
+        List<String> names = new ArrayList<>(modified.keySet());
+        Collections.sort(names, (a, b) -> {
+            int byTime = Long.compare(modified.get(a), modified.get(b));
+            return byTime != 0 ? byTime : a.compareTo(b);
+        });
+        return names.subList(0, Math.max(0, names.size() - keep));
+    }
+
+    /** One captions.txt line per cached id, sorted: "wh-<id>.jpg<TAB>from wallhaven". */
+    static List<String> captionLines(Set<String> ids) {
+        List<String> lines = new ArrayList<>();
+        for (String id : new TreeSet<>(ids)) lines.add(fileName(id) + "\tfrom wallhaven");
+        return lines;
+    }
+}

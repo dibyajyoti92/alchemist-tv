@@ -33,6 +33,10 @@ import java.util.concurrent.Executors;
 final class WallpaperPlayer {
     private final FrameLayout root;
     private final ImageView image;
+    /** The whole collection, and {@link #files}: the part of it the chosen wallpaper source plays. */
+    private final List<File> all;
+    /** The theme's wallpaper.jpg, a stand-in while the chosen feed has nothing cached. */
+    private final File single;
     private final List<File> files;
     private final long interval;
     private final String order;
@@ -63,7 +67,9 @@ final class WallpaperPlayer {
 
     WallpaperPlayer(Context context, FrameLayout root, Config config) {
         this.root = root;
-        files = new ArrayList<>(config.wallpapers);
+        all = config.wallpapers;
+        single = config.wallpaper;
+        files = WallpaperSources.filter(all, single, WallpaperSources.effective(context));
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
         // The dim is painted into the picture (decode), so no full-screen shade layer is drawn on every frame.
@@ -87,7 +93,7 @@ final class WallpaperPlayer {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         names = config.wallpaperCaptions && config.wallpaperEnabled && !files.isEmpty()
-                ? WallpaperCaptions.read(files.get(0).getParentFile()) : Collections.emptyMap();
+                ? WallpaperCaptions.read(all.get(0).getParentFile()) : Collections.emptyMap();
         caption = names.isEmpty() ? null : makeCaption(context, root, config.switchRow);
         if (config.wallpaperEnabled && !files.isEmpty()) {
             root.addView(image, 0, new FrameLayout.LayoutParams(
@@ -168,14 +174,20 @@ final class WallpaperPlayer {
 
     /**
      * alchemist_header's refresh button: another picture now, chosen as a timed change would be, and the rotation
-     * timer restarted from it. Nothing happens with fewer than two pictures to choose from.
+     * timer restarted from it. Nothing happens when the only picture to choose from is the one on screen.
      */
     void next() {
         if (!active || closed || loading) return;
-        List<File> playable = playable();
-        if (playable.size() < 2) return;
-        File selected = WallpaperRotation.pick(playable, displayed, order, random);
+        File selected = WallpaperRotation.pick(playable(), displayed, order, random);
         if (selected != null && !selected.getName().equals(displayed)) load(selected, true);
+    }
+
+    /** The refresh button's source chooser: rotate through {@code source}'s pictures from now, starting at once. */
+    void useSource(String source) {
+        List<File> chosen = WallpaperSources.filter(all, single, source);
+        files.clear();
+        files.addAll(chosen);
+        next();
     }
 
     /** Decodes a picture in the background and puts it on screen; save records it with the time of the change. */

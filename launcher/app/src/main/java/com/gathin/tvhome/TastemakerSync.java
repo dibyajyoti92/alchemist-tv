@@ -11,8 +11,10 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,8 +23,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Keeps wallpapers/ filled with the Tastemaker gallery (tastemaker_sync). Runs off the main thread, one sync
- * at a time; Home rebuilds on its next resume when {@link #revision} moved.
+ * Keeps wallpapers/ filled with the Tastemaker gallery (tastemaker_sync) and a rolling set of Wallhaven pictures
+ * (with a key). Runs off the main thread, one sync at a time; Home rebuilds on its next resume when
+ * {@link #revision} moved.
  */
 final class TastemakerSync {
     private TastemakerSync() { }
@@ -36,6 +39,7 @@ final class TastemakerSync {
     private static final int MAX_FILES = 100;
     private static final String PREFS = "tastemaker";
     private static final String LAST_OK = "last_ok", CAPPED = "capped", REVISION = "revision";
+    private static final String WH_LAST_OK = "wh_last_ok";
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
@@ -63,14 +67,20 @@ final class TastemakerSync {
         return prefs(ctx).getLong(REVISION, 0);
     }
 
-    /** Starts a sync in the background when one is due; does nothing while one is running. */
+    /**
+     * Starts a sync in the background when one is due; does nothing while one is running. Tastemaker runs with
+     * tastemaker_sync on, Wallhaven with a key; each only when the chosen wallpaper source plays it.
+     */
     static void maybeRun(Context context, Config config) {
-        if (!config.tastemakerSync || !RUNNING.compareAndSet(false, true)) return;
         Context app = context.getApplicationContext();
+        String source = WallpaperSources.effective(app);
+        boolean tastemaker = config.tastemakerSync && WallpaperSources.wantsTastemaker(source);
+        boolean wallhaven = WallpaperSources.wantsWallhaven(source);   // effective() is Tastemaker without a key
+        if (!(tastemaker || wallhaven) || !RUNNING.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
                 File dir = Config.dir(app);
-                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS));
+                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS), tastemaker, wallhaven);
             } catch (Exception | OutOfMemoryError e) {
                 Log.w(TAG, "sync failed", e);   // files and last_ok stay as they were
             } finally {
@@ -83,17 +93,54 @@ final class TastemakerSync {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static void sync(Context ctx, File folder) throws Exception {
+    /**
+     * One run for both feeds: Tastemaker, then Wallhaven, then captions.txt once. A feed whose list fails to load
+     * or parse changes nothing of its own (no deletes, no last_ok) and leaves the other feed's work standing.
+     */
+    private static void sync(Context ctx, File folder, boolean tastemaker, boolean wallhaven) throws Exception {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("no wallpapers folder");
         String[] names = folder.list();
         if (names == null) throw new IOException("wallpapers folder unreadable");
         for (String name : names) if (name.endsWith(".part")) new File(folder, name).delete();
-        Set<String> cached = TastemakerPieces.cachedIds(names);
+        Set<String> tmCached = TastemakerPieces.cachedIds(names);
+        Set<String> whCached = Wallhaven.cachedIds(names);
         SharedPreferences prefs = prefs(ctx);
         long now = System.currentTimeMillis();
-        if (!due(now, prefs.getLong(LAST_OK, 0), prefs.getBoolean(CAPPED, false), !cached.isEmpty())) return;
+        boolean tmDue = tastemaker && due(now, prefs.getLong(LAST_OK, 0), prefs.getBoolean(CAPPED, false),
+                !tmCached.isEmpty());
+        boolean whDue = wallhaven && Wallhaven.due(now, prefs.getLong(WH_LAST_OK, 0), whCached.size(), INTERVAL_MS);
+        if (!tmDue && !whDue) return;
 
         boolean roomy = folder.getUsableSpace() >= MIN_FREE_BYTES;
+        SharedPreferences.Editor edit = prefs.edit();
+        List<String> fresh = new ArrayList<>();
+        boolean changed = false;
+        if (tmDue) {
+            try {
+                changed |= syncTastemaker(ctx, folder, tmCached, roomy, now, edit, fresh);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "tastemaker sync failed", e);
+            }
+        }
+        if (whDue) {
+            try {
+                changed |= syncWallhaven(ctx, folder, whCached, roomy, now, edit);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "wallhaven sync failed", e);
+            }
+        }
+
+        String[] after = folder.list();
+        if (after == null) throw new IOException("wallpapers folder unreadable");
+        fresh.addAll(Wallhaven.captionLines(Wallhaven.cachedIds(after)));
+        writeCaptions(folder, fresh, new HashSet<>(Arrays.asList(after)));
+        if (changed) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
+        edit.apply();
+    }
+
+    /** The Tastemaker gallery: newest 100 landscape pieces; adds their caption lines to {@code captions}. */
+    private static boolean syncTastemaker(Context ctx, File folder, Set<String> cached, boolean roomy, long now,
+            SharedPreferences.Editor edit, List<String> captions) throws Exception {
         String key = ctx.getString(R.string.tastemaker_key);
         Map<String, String> headers = new HashMap<>();
         headers.put("apikey", key);
@@ -105,7 +152,9 @@ final class TastemakerSync {
         boolean added = false, deleted = false;
         if (roomy) {
             // One picture at a time: the writer peaks near 46 MB. A bad picture is skipped and retried next sync.
-            for (TastemakerPieces.Piece piece : diff.download) added |= download(ctx, piece, folder);
+            for (TastemakerPieces.Piece piece : diff.download) {
+                added |= download(ctx, piece.url, new File(folder, TastemakerPieces.fileName(piece.id)));
+            }
         }
         for (String id : diff.delete) deleted |= new File(folder, TastemakerPieces.fileName(id)).delete();
 
@@ -113,42 +162,63 @@ final class TastemakerSync {
         for (TastemakerPieces.Piece piece : live) {
             if (new File(folder, TastemakerPieces.fileName(piece.id)).isFile()) present.add(piece);
         }
-        writeCaptions(folder, TastemakerPieces.captionLines(present));
-
-        SharedPreferences.Editor edit = prefs.edit().putLong(LAST_OK, now)
-                .putBoolean(CAPPED, keepCapped(roomy, diff.capped, added));
-        if (added || deleted) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
-        edit.apply();
+        captions.addAll(TastemakerPieces.captionLines(present));
+        edit.putLong(LAST_OK, now).putBoolean(CAPPED, keepCapped(roomy, diff.capped, added));
+        return added || deleted;
     }
 
-    /** True when tm-<id>.jpg was written; a failure is logged and leaves nothing behind. */
-    private static boolean download(Context ctx, TastemakerPieces.Piece piece, File folder) {
+    /**
+     * Wallhaven: up to 10 new random pictures, then the oldest wh- files beyond 30 go. The key travels only in
+     * the X-API-Key header, never in a URL (Http's errors name the URL) or the log.
+     */
+    private static boolean syncWallhaven(Context ctx, File folder, Set<String> cached, boolean roomy, long now,
+            SharedPreferences.Editor edit) throws Exception {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("X-API-Key", ctx.getString(R.string.wallhaven_key));
+        List<Wallhaven.Wall> found = Wallhaven.parse(
+                new String(Http.get(Wallhaven.SEARCH_URL, headers, 15_000, 512 * 1024), StandardCharsets.UTF_8));
+        boolean added = false, deleted = false;
+        if (roomy) {
+            for (Wallhaven.Wall wall : Wallhaven.toDownload(found, cached, Wallhaven.MAX_DOWNLOADS)) {
+                added |= download(ctx, wall.url, new File(folder, Wallhaven.fileName(wall.id)));
+            }
+        }
+        String[] names = folder.list();
+        if (names == null) throw new IOException("wallpapers folder unreadable");
+        Map<String, Long> modified = new HashMap<>();
+        for (String id : Wallhaven.cachedIds(names)) {
+            String name = Wallhaven.fileName(id);
+            modified.put(name, new File(folder, name).lastModified());
+        }
+        for (String name : Wallhaven.oldest(modified, Wallhaven.MAX_FILES)) deleted |= new File(folder, name).delete();
+        edit.putLong(WH_LAST_OK, now);
+        return added || deleted;
+    }
+
+    /** True when {@code target} was written from {@code url}; a failure is logged and leaves nothing behind. */
+    private static boolean download(Context ctx, String url, File target) {
         File temp = null;
         try {
-            temp = File.createTempFile("tastemaker", ".img", ctx.getCacheDir());
+            temp = File.createTempFile("wallpaper", ".img", ctx.getCacheDir());
             try (OutputStream out = new FileOutputStream(temp)) {
-                out.write(Http.get(piece.url, Collections.<String, String>emptyMap(), 60_000, 20 * 1024 * 1024));
+                out.write(Http.get(url, Collections.<String, String>emptyMap(), 60_000, 20 * 1024 * 1024));
             }
-            if (TastemakerImage.write(temp, new File(folder, TastemakerPieces.fileName(piece.id)))) return true;
-            Log.w(TAG, "could not write piece " + piece.id);
+            if (TastemakerImage.write(temp, target)) return true;
+            Log.w(TAG, "could not write " + target.getName());
         } catch (Exception | OutOfMemoryError e) {
-            Log.w(TAG, "download failed for piece " + piece.id, e);
+            Log.w(TAG, "download failed for " + target.getName(), e);
         } finally {
             if (temp != null) temp.delete();
         }
         return false;
     }
 
-    /** Rewrites captions.txt with {@code lines}, keeping any non-Tastemaker lines a theme put there. */
-    private static void writeCaptions(File folder, List<String> lines) throws IOException {
+    /** Rewrites captions.txt through {@link WallpaperCaptions#merge}, keeping the lines a theme put there. */
+    private static void writeCaptions(File folder, List<String> fresh, Set<String> present) throws IOException {
         File file = new File(folder, WallpaperCaptions.FILE_NAME);
-        List<String> all = new ArrayList<>();
-        if (file.isFile()) {
-            for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-                if (!line.startsWith("tm-")) all.add(line);
-            }
-        }
-        all.addAll(lines);
+        List<String> existing = file.isFile()
+                ? Files.readAllLines(file.toPath(), StandardCharsets.UTF_8) : Collections.<String>emptyList();
+        List<String> all = WallpaperCaptions.merge(existing, fresh, present);
         File temp = new File(folder, WallpaperCaptions.FILE_NAME + ".tmp");
         Files.write(temp.toPath(), all, StandardCharsets.UTF_8);
         if (!temp.renameTo(file)) {

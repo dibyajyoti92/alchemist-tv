@@ -1,0 +1,124 @@
+package com.gathin.tvhome;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.json.JSONException;
+import org.junit.Test;
+
+public class WallhavenTest {
+    private static final long MB = 1024 * 1024;
+
+    private static String row(String id, String resolution, String category, String purity, String path, long size) {
+        return "{\"id\":\"" + id + "\",\"path\":\"" + path + "\",\"resolution\":\"" + resolution
+                + "\",\"ratio\":\"1.78\",\"file_size\":" + size + ",\"file_type\":\"image/jpeg\",\"category\":\""
+                + category + "\",\"purity\":\"" + purity + "\"}";
+    }
+
+    private static String good(String id) {
+        return row(id, "3840x2160", "general", "sfw", "https://w.wallhaven.cc/full/" + id.substring(0, 2)
+                + "/wallhaven-" + id + ".jpg", 2 * MB);
+    }
+
+    private static String body(String... rows) {
+        return "{\"data\":[" + String.join(",", rows) + "],\"meta\":{\"seed\":\"Q0RhmP\"}}";
+    }
+
+    @Test
+    public void keepsTheGoodRowAndDropsEveryBadOne() throws Exception {
+        String host = "https://w.wallhaven.cc/full/ab/wallhaven-abcdef.jpg";
+        List<Wallhaven.Wall> kept = Wallhaven.parse(body(
+                good("nmxg7y"),
+                row("aaaa01", "2560x1440", "general", "sfw", host, MB),          // wrong resolution
+                row("aaaa02", "3840x2160", "anime", "sfw", host, MB),            // anime
+                row("aaaa03", "3840x2160", "people", "sfw", host, MB),           // people
+                row("aaaa04", "3840x2160", "general", "sketchy", host, MB),      // sketchy
+                row("aaaa05", "3840x2160", "general", "nsfw", host, MB),         // nsfw
+                row("../etc", "3840x2160", "general", "sfw", host, MB),          // unsafe id
+                row("AB", "3840x2160", "general", "sfw", host, MB),              // short, upper-case id
+                row("aaaa06", "3840x2160", "general", "sfw", "https://evil.example/w.jpg", MB),   // other host
+                row("aaaa07", "3840x2160", "general", "sfw", "http://w.wallhaven.cc/full/x.jpg", MB),  // not https
+                row("aaaa08", "3840x2160", "general", "sfw", host, 21 * MB),     // oversize
+                "null"));
+        assertEquals(1, kept.size());
+        assertEquals("nmxg7y", kept.get(0).id);
+        assertEquals("https://w.wallhaven.cc/full/nm/wallhaven-nmxg7y.jpg", kept.get(0).url);
+    }
+
+    @Test
+    public void emptyDataIsAnEmptyList() throws Exception {
+        assertTrue(Wallhaven.parse("{\"data\":[]}").isEmpty());
+    }
+
+    @Test
+    public void malformedBodiesThrow() {
+        for (String bad : new String[]{null, "", "[]", "{\"data\":{}}", "{\"error\":\"Unauthorized\"}",
+                "<html>Cloudflare</html>", "{\"data\":[" + good("nmxg7y")}) {
+            try {
+                Wallhaven.parse(bad);
+                fail("parsed: " + bad);
+            } catch (JSONException expected) {
+                // a broken answer aborts the sync, so nothing is deleted
+            }
+        }
+    }
+
+    @Test
+    public void fileNamesRoundTripAndOthersAreIgnored() {
+        assertEquals("wh-nmxg7y.jpg", Wallhaven.fileName("nmxg7y"));
+        Set<String> ids = Wallhaven.cachedIds(new String[]{"wh-nmxg7y.jpg", "wh-nmxg7y.jpg.part", "wh-../x.jpg",
+                "tm-79e5223a-fa43-4180-8698-24b80f77f314.jpg", "captions.txt", null});
+        assertEquals(new HashSet<>(Arrays.asList("nmxg7y")), ids);
+        assertTrue(Wallhaven.cachedIds(null).isEmpty());
+    }
+
+    @Test
+    public void dueWhileFewerThanTenOrAfterSixHours() {
+        long now = 1_800_000_000_000L, six = 6 * 3600_000L;
+        assertTrue(Wallhaven.due(now, now, 9, six));
+        assertFalse(Wallhaven.due(now, now - six + 1, 10, six));
+        assertTrue(Wallhaven.due(now, now - six, 30, six));
+    }
+
+    @Test
+    public void rollingCacheDownloadsTenThenDropsTheOldestBeyondThirty() {
+        // 25 cached, the answer holds 12 new pictures plus two already cached ones.
+        Set<String> cached = new HashSet<>();
+        Map<String, Long> modified = new HashMap<>();
+        for (int i = 0; i < 25; i++) {
+            String id = String.format("old%03d", i);
+            cached.add(id);
+            modified.put(Wallhaven.fileName(id), 1_000L + i);
+        }
+        List<Wallhaven.Wall> found = new ArrayList<>();
+        found.add(new Wallhaven.Wall("old003", "https://w.wallhaven.cc/a"));
+        for (int i = 0; i < 12; i++) found.add(new Wallhaven.Wall(String.format("new%03d", i), "https://w.wallhaven.cc/" + i));
+        found.add(new Wallhaven.Wall("new000", "https://w.wallhaven.cc/dup"));
+
+        List<Wallhaven.Wall> download = Wallhaven.toDownload(found, cached, Wallhaven.MAX_DOWNLOADS);
+        assertEquals(10, download.size());
+        for (Wallhaven.Wall wall : download) assertTrue(wall.id.startsWith("new"));
+
+        for (int i = 0; i < download.size(); i++) modified.put(Wallhaven.fileName(download.get(i).id), 5_000L + i);
+        List<String> delete = Wallhaven.oldest(modified, Wallhaven.MAX_FILES);
+        assertEquals(Arrays.asList("wh-old000.jpg", "wh-old001.jpg", "wh-old002.jpg", "wh-old003.jpg",
+                "wh-old004.jpg"), delete);
+        assertTrue(Wallhaven.oldest(modified, 40).isEmpty());
+    }
+
+    @Test
+    public void captionLinesSayFromWallhaven() {
+        assertEquals(Arrays.asList("wh-aaaa01.jpg\tfrom wallhaven", "wh-nmxg7y.jpg\tfrom wallhaven"),
+                Wallhaven.captionLines(new HashSet<>(Arrays.asList("nmxg7y", "aaaa01"))));
+    }
+}

@@ -5,7 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -45,5 +48,24 @@ public class WallpaperCaptionsTest {
     @Test
     public void missingFolderHasNoNames() {
         assertTrue(WallpaperCaptions.read(null).isEmpty());
+    }
+
+    @Test
+    public void mergeKeepsThemeLinesAndPresentFeedLinesAndAddsFresh() {
+        List<String> existing = Arrays.asList(
+                "001.jpg\tDusk",
+                "tm-a.jpg\tfrom the tastemaker · Old title",
+                "tm-gone.jpg\tfrom the tastemaker",
+                "wh-gone1.jpg\tfrom wallhaven",
+                "wh-kept1.jpg\tfrom wallhaven");
+        List<String> fresh = Arrays.asList("wh-kept1.jpg\tfrom wallhaven", "wh-new01.jpg\tfrom wallhaven");
+        Set<String> present = new HashSet<>(Arrays.asList("001.jpg", "tm-a.jpg", "wh-kept1.jpg", "wh-new01.jpg"));
+        assertEquals(Arrays.asList(
+                "001.jpg\tDusk",
+                "tm-a.jpg\tfrom the tastemaker · Old title",
+                "wh-kept1.jpg\tfrom wallhaven",
+                "wh-new01.jpg\tfrom wallhaven"), WallpaperCaptions.merge(existing, fresh, present));
+        assertEquals("from wallhaven", WallpaperCaptions.parse(WallpaperCaptions.merge(existing, fresh, present))
+                .get("wh-new01.jpg"));
     }
 }

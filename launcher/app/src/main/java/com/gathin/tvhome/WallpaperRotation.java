@@ -29,7 +29,8 @@ final class WallpaperRotation {
                     && (name.endsWith(".jpg") || name.endsWith(".jpeg")
                     || name.endsWith(".png") || name.endsWith(".webp"))) {
                 result.add(entry);
-                if (result.size() == 100) break;
+                // Room for tastemaker_sync's 100 and Wallhaven's 30 (sorted after tm-) plus a theme's own.
+                if (result.size() == 150) break;
             }
         }
         return result;

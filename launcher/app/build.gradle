@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+// Alchemist fork: the Wallhaven API key lives in the git-ignored launcher/local.properties (wallhaven.key=...).
+// Without it the string is empty and the Wallhaven feed stays off.
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.isFile()) localPropsFile.withInputStream { localProps.load(it) }
+
 android {
     namespace 'com.gathin.tvhome'
     compileSdk 34
@@ -13,6 +19,7 @@ android {
         targetSdk 34
         versionCode 7
         versionName '2.6'
+        resValue 'string', 'wallhaven_key', localProps.getProperty('wallhaven.key', '').trim()
     }
 
     buildTypes {

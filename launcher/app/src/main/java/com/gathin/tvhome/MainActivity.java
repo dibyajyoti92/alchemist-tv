@@ -862,7 +862,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             recreate();
             return;
         }
-        if (config.tastemakerSync) TastemakerSync.maybeRun(this, config);
+        TastemakerSync.maybeRun(this, config);   // it checks tastemaker_sync and the Wallhaven key itself
         restartIdleClock();
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory

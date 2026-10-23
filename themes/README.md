@@ -120,6 +120,7 @@ A new key needs one there in the same pull request.
 | `hero_text` | string | config.xml only (Alchemist fork): the greeting line on Home (`Welcome Back!`); empty hides it |
 | `switch_row` | bool | config.xml only (Alchemist fork): the row of quick switches on Home |
 | `tastemaker_sync` | bool | config.xml only (Alchemist fork): sync the Alchemist Tastemaker gallery into the `wallpapers/` rotation, at most every 6 hours |
+| `wallpaper_source` | string | config.xml only (Alchemist fork): which synced feed the wallpaper rotation plays: `tastemaker`, `wallhaven` (random 4K general, safe-for-work pictures, a rolling 30, with `wallhaven.key` in the git-ignored `launcher/local.properties`) or `both` (the default). Hold OK on the header's refresh button to pick another on the TV; that choice wins. Without a key, `wallhaven` and `both` play Tastemaker |
 | `tastemaker_key` | string | config.xml only (Alchemist fork): public Supabase publishable key for the Tastemaker wallpaper list |
 | `weather_line` | bool | config.xml only (Alchemist fork): the weather card under the clock on Home, for `latitude` and `longitude` |
 | `weather_place` | string | config.xml only (Alchemist fork): the place the weather card names after the condition, e.g. `Bengaluru` |
