@@ -311,3 +311,47 @@
 - [ ] **Step 8: Owner checks on the real remote:** Home, Input, mic, Netflix/YouTube buttons, both switch pills actually switch to the PlayStation and the Fire TV Stick, Live TV pill opens Live TV.
 - [ ] **Step 9: Real theme screenshot.** Replace `themes/alchemist/screenshot.jpg` with `shots/a1-home.png` scaled to 1280×720 JPEG ≤ 300 KB (Wi-Fi name and greeting cropped or blurred if visible). Run `python3 -m unittest discover -s tests` — Expected: PASS.
 - [ ] **Step 10: Commit** anything fixed during verification, then report results with the screenshots.
+
+---
+
+## Addendum — owner requests after first look (23 Oct)
+
+Approved in chat: (1) an animated weather card **under the 24 h clock, top right**, replacing the inline nav weather item; (2) an **inputs** item in the top bar opening the full Inputs menu; (3) a **refresh-wallpaper icon in the top bar** (next to search and settings) that shows another random picture at once. Units rule from execution applies: mockup px ÷ 2 = dp/sp on the Q1.
+
+### Task 11: Animated weather card under the clock
+
+**Files:**
+- Modify: `launcher/app/src/main/res/layout/header_alchemist.xml` — remove the inline `weather` item from the nav row; add `LinearLayout @id/weatherCard` right-aligned under `clock24` (8 dp gap, GONE until a reading): frosted glass (fill `#14FFFFFF`, 1 dp border `#33FFFFFF`, 12 dp corners, padding 10×8 dp), holding `WeatherIconView @id/weatherIcon` (28 dp) then a column: `@id/weatherTemp` (20 sp light) and `@id/weatherCondition` (10 sp, 70 % white, e.g. "Partly cloudy · Bengaluru").
+- Create: `launcher/app/src/main/java/com/gathin/tvhome/WeatherIconView.java` (custom View, Canvas-drawn, white strokes like the Tabler icons) and pure `WeatherMotion.java`.
+- Modify: `WeatherLine.java` (bind icon kind, temperature, condition text; hide the card when stale), `Weather.java` if a condition-name mapping is needed, `strings.xml` (condition names, `translatable="false"` like the other fork strings).
+- Test: `launcher/app/src/test/java/com/gathin/tvhome/WeatherMotionTest.java`
+
+**Interfaces:**
+- `WeatherIconView.setSky(Weather.Sky)`, `setAnimating(boolean)`.
+- `WeatherMotion` (pure, no Android): `static float sunAngle(long ms)` — one turn per 24 s; `static float cloudDrift(long ms)` — −2..+2 dp sine, 6 s period; `static float rainDropY(long ms, int i, int n)` — n drops staggered, 0..1 fall, 900 ms period; `static boolean lightningOn(long ms)` — a double flash in the first 300 ms of every 4 s.
+- Animation runs from a `ValueAnimator` (infinite) only while Home is visible (`WeatherLine.start/stop`), never when `reduced_motion` or `animations` is off (static frame). No allocations in `onDraw`.
+- If Task 10 found the weather fetch failing on the TV, fix that root cause in this task.
+
+- [ ] Step 1: failing tests — `sunTurnsOncePer24s` (0 ms → 0°, 6000 → 90°, 24000 → 0°), `cloudDriftStaysWithin2dp`, `rainDropsAreStaggeredAndWrap` (drop i of n starts at i/n offset; value in [0,1)), `lightningDoubleFlash` (on at 0–80 and 160–240 ms, off at 100 and 500 ms, repeats every 4000 ms).
+- [ ] Step 2: run `--tests 'com.gathin.tvhome.WeatherMotionTest'` — FAIL.
+- [ ] Step 3: implement `WeatherMotion`, `WeatherIconView`, layout, `WeatherLine` binding.
+- [ ] Step 4: tests, full suite, `lintRelease assembleRelease`, Python tests — PASS.
+- [ ] Step 5: commit `Launcher: animated weather card under the clock`.
+
+### Task 12: Inputs in the top bar
+
+**Files:** `header_alchemist.xml` (`TextView @id/navInputs` "inputs", 13 sp, between `navApps` and `navSearch`; nextFocus chain updated), `MainActivity.java` (click → the existing `showInputs()`, popup anchored under `navInputs`), `strings.xml`.
+- [ ] Step 1: implement; Left/Right order home · apps · inputs · search · refresh · settings; ends still stop.
+- [ ] Step 2: full suite, lint, Python tests — PASS. (No pure logic; verified on TV in Task 14.)
+- [ ] Step 3: commit `Launcher: inputs item in the Alchemist header`.
+
+### Task 13: Refresh-wallpaper icon
+
+**Files:** `header_alchemist.xml` (`ImageButton @id/navRefresh`, `ic_refresh.xml` Tabler-outline, 15 dp, between `navSearch` and `navSettings`, content description "Next wallpaper"), `WallpaperPlayer.java` (`void next()`), `MainActivity.java` (click → `wallpaperPlayer.next()`), `WallpaperRotation.java` (pure helper if needed).
+- `next()`: pick a random picture other than the one shown (existing `WallpaperRotation.pick` shuffle semantics), decode on the existing background decoder, show it the same way a timed change does (caption updates), save it as the current picture and restart the rotation timer from now. With fewer than 2 playable pictures: do nothing (no crash, no toast).
+- Test: `WallpaperRotationTest` — add `nextNeverRepeatsCurrent` (3 images, 50 picks with a seeded Random, never the current) and `nextWithOnePictureKeepsIt` if `pick` returns null/same for a single image (assert the actual contract).
+- [ ] Steps: failing test → implement → suite/lint/Python → commit `Launcher: refresh-wallpaper button in the Alchemist header`.
+
+### Task 14: Re-verify on the Q1
+
+- [ ] Build, install (`STOCK_LAUNCHER=none`), screenshots: Home resting (weather card visible under the clock), weather card close-up, inputs menu open from `navInputs`, before/after pressing `navRefresh`, nav focus walk across all six items; logcat clean of `AndroidRuntime`; refresh the theme screenshot if Home changed. Owner then checks on the real remote.
