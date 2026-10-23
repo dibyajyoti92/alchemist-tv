@@ -151,4 +151,11 @@ public class WallhavenTest {
         assertEquals(java.util.Collections.singleton("nmxg7y"), Wallhaven.cachedIds(names));
         assertEquals(java.util.Collections.singleton("ab12cd"), Wallhaven.cachedIds(names, Wallhaven.Kind.NSFW));
     }
+
+    @Test
+    public void switchOffFindsEveryNsfwFile() {
+        String[] names = {"wh-nmxg7y.jpg", "wn-ab12cd.jpg", "wn-zz99zz.jpg.part", "tm-x.jpg", "captions.txt", null};
+        assertEquals(java.util.Arrays.asList("wn-ab12cd.jpg", "wn-zz99zz.jpg.part"), Wallhaven.nsfwFiles(names));
+        assertTrue(Wallhaven.nsfwFiles(null).isEmpty());
+    }
 }

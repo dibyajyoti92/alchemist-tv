@@ -3163,7 +3163,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             addSettingsMenuRow(rows, popup, nsfw ? R.string.source_nsfw_on : R.string.source_nsfw_off, () -> {
                 if (nsfw) {
                     WallpaperSources.saveNsfw(this, false);
-                    applyWallpaperSource();
+                    applyWallpaperSource();   // NSFW pictures leave the rotation at once,
+                    TastemakerSync.deleteNsfw(this);   // then their files go
                 } else {
                     root.post(this::askNsfwPin);
                 }

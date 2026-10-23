@@ -34,7 +34,15 @@ final class WallpaperPlayer {
     private final FrameLayout root;
     private final ImageView image;
     /** The whole collection, and {@link #files}: the part of it the chosen wallpaper source plays. */
-    private final List<File> all;
+    private List<File> all;
+    /**
+     * The wallpapers folder when {@link #all} is its whole listing (not an on-TV single-picture choice): re-read
+     * on every refresh, source change and due rotation, so pictures a sync adds or removes play without a Home
+     * rebuild. Null otherwise.
+     */
+    private final File folder;
+    private final Context context;
+    private final boolean captionsOn;
     /** The theme's wallpaper.jpg, a stand-in while the chosen feed has nothing cached. */
     private final File single;
     private final List<File> files;
@@ -57,7 +65,7 @@ final class WallpaperPlayer {
     private String displayed = "";
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
-    private final Map<String, String> names;
+    private Map<String, String> names;
     /** wallpaper_moods: the collection's groups by time of day; empty rotates through all of it. */
     private final Map<String, Set<String>> moods;
     /** config.xml latitude and longitude for the sun's times, and today's {sunrise, sunset} once worked out. */
@@ -69,6 +77,10 @@ final class WallpaperPlayer {
         this.root = root;
         all = config.wallpapers;
         single = config.wallpaper;
+        this.context = context.getApplicationContext();
+        File dir = Config.dir(context) == null ? null : new File(Config.dir(context), ThemeFiles.WALLPAPERS);
+        folder = dir != null && sameNames(all, WallpaperRotation.images(dir)) ? dir : null;
+        captionsOn = config.wallpaperCaptions && config.wallpaperEnabled;
         files = WallpaperSources.filter(all, single, WallpaperSources.effective(context), WallpaperSources.nsfw(context));
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
@@ -159,7 +171,9 @@ final class WallpaperPlayer {
     }
 
     void update() {
-        if (!active || closed || loading || files.isEmpty()) return;
+        if (!active || closed || loading) return;
+        if (WallpaperRotation.due(preferences.getLong("changed", 0), System.currentTimeMillis(), interval)) rescan();
+        if (files.isEmpty()) return;
         String previous = preferences.getString("image", "");
         // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
         List<File> playable = playable();
@@ -178,16 +192,36 @@ final class WallpaperPlayer {
      */
     void next() {
         if (!active || closed || loading) return;
+        rescan();
         File selected = WallpaperRotation.pick(playable(), displayed, order, random);
         if (selected != null && !selected.getName().equals(displayed)) load(selected, true);
     }
 
     /** The refresh button's source chooser: rotate through {@code source}'s pictures from now, starting at once. */
     void useSource(String source, boolean nsfw) {
+        rescan();
         List<File> chosen = WallpaperSources.filter(all, single, source, nsfw);
         files.clear();
         files.addAll(chosen);
         next();
+    }
+
+    /** Re-reads the folder (a cheap listing of at most 100 files) and the captions when they changed. */
+    private void rescan() {
+        if (folder == null) return;
+        List<File> fresh = WallpaperRotation.images(folder);
+        if (sameNames(fresh, all)) return;
+        all = fresh;
+        files.clear();
+        files.addAll(WallpaperSources.filter(all, single, WallpaperSources.effective(context),
+                WallpaperSources.nsfw(context)));
+        if (captionsOn) names = WallpaperCaptions.read(folder);
+    }
+
+    private static boolean sameNames(List<File> a, List<File> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!a.get(i).getName().equals(b.get(i).getName())) return false;
+        return true;
     }
 
     /** Decodes a picture in the background and puts it on screen; save records it with the time of the change. */

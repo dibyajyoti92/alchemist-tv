@@ -98,6 +98,14 @@ final class Wallhaven {
         return walls;
     }
 
+    /** Every NSFW file in a listing, finished or partial (wn-*.jpg, wn-*.jpg.part), for the mode's switch-off. */
+    static List<String> nsfwFiles(String[] fileNames) {
+        List<String> found = new ArrayList<>();
+        if (fileNames == null) return found;
+        for (String name : fileNames) if (name != null && name.startsWith(Kind.NSFW.prefix)) found.add(name);
+        return found;
+    }
+
     static String fileName(String id) {
         return fileName(Kind.SFW, id);
     }

@@ -90,6 +90,21 @@ final class TastemakerSync {
         });
     }
 
+    /**
+     * NSFW mode switched off: delete every NSFW picture. Runs on the sync's own worker, so a sync that is still
+     * downloading NSFW pictures finishes first and its files go too.
+     */
+    static void deleteNsfw(Context context) {
+        Context app = context.getApplicationContext();
+        WORKER.execute(() -> {
+            File dir = Config.dir(app);
+            if (dir == null) return;
+            File folder = new File(dir, ThemeFiles.WALLPAPERS);
+            for (String name : Wallhaven.nsfwFiles(folder.list())) new File(folder, name).delete();
+            prefs(app).edit().remove(WN_LAST_OK).apply();
+        });
+    }
+
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
