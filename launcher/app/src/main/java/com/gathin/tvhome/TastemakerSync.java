@@ -39,7 +39,7 @@ final class TastemakerSync {
     private static final int MAX_FILES = 100;
     private static final String PREFS = "tastemaker";
     private static final String LAST_OK = "last_ok", CAPPED = "capped", REVISION = "revision";
-    private static final String WH_LAST_OK = "wh_last_ok";
+    private static final String WH_LAST_OK = "wh_last_ok", WN_LAST_OK = "wn_last_ok";
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
@@ -76,11 +76,12 @@ final class TastemakerSync {
         String source = WallpaperSources.effective(app);
         boolean tastemaker = config.tastemakerSync && WallpaperSources.wantsTastemaker(source);
         boolean wallhaven = WallpaperSources.wantsWallhaven(source);   // effective() is Tastemaker without a key
+        boolean nsfw = wallhaven && WallpaperSources.nsfw(app);
         if (!(tastemaker || wallhaven) || !RUNNING.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
                 File dir = Config.dir(app);
-                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS), tastemaker, wallhaven);
+                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS), tastemaker, wallhaven, nsfw);
             } catch (Exception | OutOfMemoryError e) {
                 Log.w(TAG, "sync failed", e);   // files and last_ok stay as they were
             } finally {
@@ -97,19 +98,22 @@ final class TastemakerSync {
      * One run for both feeds: Tastemaker, then Wallhaven, then captions.txt once. A feed whose list fails to load
      * or parse changes nothing of its own (no deletes, no last_ok) and leaves the other feed's work standing.
      */
-    private static void sync(Context ctx, File folder, boolean tastemaker, boolean wallhaven) throws Exception {
+    private static void sync(Context ctx, File folder, boolean tastemaker, boolean wallhaven, boolean nsfw)
+            throws Exception {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("no wallpapers folder");
         String[] names = folder.list();
         if (names == null) throw new IOException("wallpapers folder unreadable");
         for (String name : names) if (name.endsWith(".part")) new File(folder, name).delete();
         Set<String> tmCached = TastemakerPieces.cachedIds(names);
         Set<String> whCached = Wallhaven.cachedIds(names);
+        Set<String> wnCached = Wallhaven.cachedIds(names, Wallhaven.Kind.NSFW);
         SharedPreferences prefs = prefs(ctx);
         long now = System.currentTimeMillis();
         boolean tmDue = tastemaker && due(now, prefs.getLong(LAST_OK, 0), prefs.getBoolean(CAPPED, false),
                 !tmCached.isEmpty());
         boolean whDue = wallhaven && Wallhaven.due(now, prefs.getLong(WH_LAST_OK, 0), whCached.size(), INTERVAL_MS);
-        if (!tmDue && !whDue) return;
+        boolean wnDue = nsfw && Wallhaven.due(now, prefs.getLong(WN_LAST_OK, 0), wnCached.size(), INTERVAL_MS);
+        if (!tmDue && !whDue && !wnDue) return;
 
         boolean roomy = folder.getUsableSpace() >= MIN_FREE_BYTES;
         SharedPreferences.Editor edit = prefs.edit();
@@ -124,15 +128,25 @@ final class TastemakerSync {
         }
         if (whDue) {
             try {
-                changed |= syncWallhaven(ctx, folder, whCached, roomy, now, edit);
+                changed |= syncWallhaven(ctx, folder, Wallhaven.Kind.SFW, whCached,
+                        Wallhaven.downloads(Wallhaven.Kind.SFW, nsfw), WH_LAST_OK, roomy, now, edit);
             } catch (Exception | OutOfMemoryError e) {
                 Log.w(TAG, "wallhaven sync failed", e);
+            }
+        }
+        if (wnDue) {
+            try {
+                changed |= syncWallhaven(ctx, folder, Wallhaven.Kind.NSFW, wnCached,
+                        Wallhaven.downloads(Wallhaven.Kind.NSFW, true), WN_LAST_OK, roomy, now, edit);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "wallhaven nsfw sync failed", e);
             }
         }
 
         String[] after = folder.list();
         if (after == null) throw new IOException("wallpapers folder unreadable");
         fresh.addAll(Wallhaven.captionLines(Wallhaven.cachedIds(after)));
+        fresh.addAll(Wallhaven.captionLines(Wallhaven.cachedIds(after, Wallhaven.Kind.NSFW), Wallhaven.Kind.NSFW));
         writeCaptions(folder, fresh, new HashSet<>(Arrays.asList(after)));
         if (changed) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
         edit.apply();
@@ -171,27 +185,27 @@ final class TastemakerSync {
      * Wallhaven: up to 10 new random pictures, then the oldest wh- files beyond 30 go. The key travels only in
      * the X-API-Key header, never in a URL (Http's errors name the URL) or the log.
      */
-    private static boolean syncWallhaven(Context ctx, File folder, Set<String> cached, boolean roomy, long now,
-            SharedPreferences.Editor edit) throws Exception {
+    private static boolean syncWallhaven(Context ctx, File folder, Wallhaven.Kind kind, Set<String> cached, int max,
+            String lastOkKey, boolean roomy, long now, SharedPreferences.Editor edit) throws Exception {
         Map<String, String> headers = new HashMap<>();
         headers.put("X-API-Key", ctx.getString(R.string.wallhaven_key));
         List<Wallhaven.Wall> found = Wallhaven.parse(
-                new String(Http.get(Wallhaven.SEARCH_URL, headers, 15_000, 512 * 1024), StandardCharsets.UTF_8));
+                new String(Http.get(kind.searchUrl(), headers, 15_000, 512 * 1024), StandardCharsets.UTF_8), kind);
         boolean added = false, deleted = false;
         if (roomy) {
-            for (Wallhaven.Wall wall : Wallhaven.toDownload(found, cached, Wallhaven.MAX_DOWNLOADS)) {
-                added |= download(ctx, wall.url, new File(folder, Wallhaven.fileName(wall.id)));
+            for (Wallhaven.Wall wall : Wallhaven.toDownload(found, cached, max)) {
+                added |= download(ctx, wall.url, new File(folder, Wallhaven.fileName(kind, wall.id)));
             }
         }
         String[] names = folder.list();
         if (names == null) throw new IOException("wallpapers folder unreadable");
         Map<String, Long> modified = new HashMap<>();
-        for (String id : Wallhaven.cachedIds(names)) {
-            String name = Wallhaven.fileName(id);
+        for (String id : Wallhaven.cachedIds(names, kind)) {
+            String name = Wallhaven.fileName(kind, id);
             modified.put(name, new File(folder, name).lastModified());
         }
-        for (String name : Wallhaven.oldest(modified, Wallhaven.MAX_FILES)) deleted |= new File(folder, name).delete();
-        edit.putLong(WH_LAST_OK, now);
+        for (String name : Wallhaven.oldest(modified, kind.maxFiles)) deleted |= new File(folder, name).delete();
+        edit.putLong(lastOkKey, now);
         return added || deleted;
     }
 

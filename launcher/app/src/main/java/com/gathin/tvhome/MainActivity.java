@@ -51,6 +51,8 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -69,6 +71,7 @@ import android.widget.RelativeLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.dynamicanimation.animation.DynamicAnimation;
@@ -3145,8 +3148,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             String source = sources[i];
             addSettingsMenuRow(rows, popup, titles[i], () -> {
                 WallpaperSources.save(this, source);
-                wallpaperPlayer.useSource(WallpaperSources.effective(this));
-                TastemakerSync.maybeRun(this, config);
+                applyWallpaperSource();
             });
             View row = rows.getChildAt(rows.getChildCount() - 1);
             ImageView check = row.findViewById(R.id.icon);
@@ -3155,10 +3157,49 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             check.setVisibility(source.equals(current) ? View.VISIBLE : View.INVISIBLE);
             if (source.equals(current)) focus = row;
         }
+        // NSFW Wallhaven pictures: off without a PIN; on needs the PIN from local.properties (nsfw.pin).
+        if (!getString(R.string.nsfw_pin).isEmpty()) {
+            boolean nsfw = WallpaperSources.nsfw(this);
+            addSettingsMenuRow(rows, popup, nsfw ? R.string.source_nsfw_on : R.string.source_nsfw_off, () -> {
+                if (nsfw) {
+                    WallpaperSources.saveNsfw(this, false);
+                    applyWallpaperSource();
+                } else {
+                    root.post(this::askNsfwPin);
+                }
+            });
+        }
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
         (focus != null ? focus : rows.getChildAt(0)).requestFocus();
+    }
+
+    /** The chosen feed and NSFW mode take over the rotation at once, and a sync starts if one is due. */
+    private void applyWallpaperSource() {
+        wallpaperPlayer.useSource(WallpaperSources.effective(this), WallpaperSources.nsfw(this));
+        TastemakerSync.maybeRun(this, config);
+    }
+
+    /** Four-digit PIN for the NSFW mode; a wrong PIN changes nothing. */
+    private void askNsfwPin() {
+        EditText pin = new EditText(this);
+        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.nsfw_pin_title)
+                .setView(pin)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    if (pin.getText().toString().equals(getString(R.string.nsfw_pin))) {
+                        WallpaperSources.saveNsfw(this, true);
+                        applyWallpaperSource();
+                    } else {
+                        Toast.makeText(this, R.string.nsfw_wrong_pin, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        pin.requestFocus();
     }
 
     /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */

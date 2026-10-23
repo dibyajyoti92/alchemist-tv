@@ -121,4 +121,34 @@ public class WallhavenTest {
         assertEquals(Arrays.asList("wh-aaaa01.jpg\tfrom wallhaven", "wh-nmxg7y.jpg\tfrom wallhaven"),
                 Wallhaven.captionLines(new HashSet<>(Arrays.asList("nmxg7y", "aaaa01"))));
     }
+
+    @Test
+    public void nsfwKindKeepsOnlyNsfwRows() throws Exception {
+        String nsfw = row("ab12cd", "3840x2160", "general", "nsfw", "https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg", MB);
+        List<Wallhaven.Wall> kept = Wallhaven.parse(body(good("nmxg7y"), nsfw), Wallhaven.Kind.NSFW);
+        assertEquals(1, kept.size());
+        assertEquals("ab12cd", kept.get(0).id);
+        assertEquals(1, Wallhaven.parse(body(good("nmxg7y"), nsfw)).size());   // the SFW parse still drops it
+        assertTrue(Wallhaven.Kind.NSFW.searchUrl().contains("purity=001"));
+        assertTrue(Wallhaven.Kind.SFW.searchUrl().contains("purity=100"));
+    }
+
+    @Test
+    public void nsfwModeFetchesSevenToThree() {
+        assertEquals(10, Wallhaven.downloads(Wallhaven.Kind.SFW, false));
+        assertEquals(0, Wallhaven.downloads(Wallhaven.Kind.NSFW, false));
+        assertEquals(3, Wallhaven.downloads(Wallhaven.Kind.SFW, true));
+        assertEquals(7, Wallhaven.downloads(Wallhaven.Kind.NSFW, true));
+        // Kept sets of 70 NSFW and 30 SFW: the rotation settles at 70 % NSFW.
+        assertEquals(70, Wallhaven.Kind.NSFW.maxFiles);
+        assertEquals(30, Wallhaven.Kind.SFW.maxFiles);
+    }
+
+    @Test
+    public void nsfwFilesHaveTheirOwnPrefix() {
+        assertEquals("wn-ab12cd.jpg", Wallhaven.fileName(Wallhaven.Kind.NSFW, "ab12cd"));
+        String[] names = {"wh-nmxg7y.jpg", "wn-ab12cd.jpg", "wn-zz99zz.jpg.part"};
+        assertEquals(java.util.Collections.singleton("nmxg7y"), Wallhaven.cachedIds(names));
+        assertEquals(java.util.Collections.singleton("ab12cd"), Wallhaven.cachedIds(names, Wallhaven.Kind.NSFW));
+    }
 }

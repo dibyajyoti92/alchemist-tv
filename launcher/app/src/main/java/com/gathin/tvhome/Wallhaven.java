@@ -32,6 +32,35 @@ final class Wallhaven {
 
     private Wallhaven() { }
 
+    /**
+     * SFW pictures are wh- files, at most 30 kept; NSFW ones (only with the PIN-unlocked NSFW mode) are wn- files,
+     * at most 70. With NSFW on a sync fetches 7 NSFW to 3 SFW, so the kept set settles at 70 % NSFW.
+     */
+    enum Kind {
+        SFW("wh-", "100", "sfw", MAX_FILES), NSFW("wn-", "001", "nsfw", 70);
+
+        final String prefix, purityParam, purity;
+        final int maxFiles;
+
+        Kind(String prefix, String purityParam, String purity, int maxFiles) {
+            this.prefix = prefix;
+            this.purityParam = purityParam;
+            this.purity = purity;
+            this.maxFiles = maxFiles;
+        }
+
+        String searchUrl() {
+            return "https://wallhaven.cc/api/v1/search?categories=100&purity=" + purityParam
+                    + "&resolutions=3840x2160&ratios=16x9&sorting=random";
+        }
+    }
+
+    /** New pictures per sync: 10 SFW with NSFW off; 3 SFW and 7 NSFW with it on. */
+    static int downloads(Kind kind, boolean nsfw) {
+        if (!nsfw) return kind == Kind.SFW ? MAX_DOWNLOADS : 0;
+        return kind == Kind.NSFW ? 7 : 3;
+    }
+
     static final class Wall {
         final String id, url;
 
@@ -47,6 +76,11 @@ final class Wallhaven {
      * deletes nothing.
      */
     static List<Wall> parse(String json) throws JSONException {
+        return parse(json, Kind.SFW);
+    }
+
+    /** As {@link #parse(String)}, keeping only rows of {@code kind}'s purity. */
+    static List<Wall> parse(String json, Kind kind) throws JSONException {
         if (json == null) throw new JSONException("no body");
         JSONArray data = new JSONObject(json).getJSONArray("data");
         List<Wall> walls = new ArrayList<>();
@@ -57,7 +91,7 @@ final class Wallhaven {
             String path = row.optString("path", "");
             long size = row.optLong("file_size", -1);
             if (!"3840x2160".equals(row.optString("resolution")) || !"general".equals(row.optString("category"))
-                    || !"sfw".equals(row.optString("purity")) || !SAFE_ID.matcher(id).matches()
+                    || !kind.purity.equals(row.optString("purity")) || !SAFE_ID.matcher(id).matches()
                     || !path.startsWith(HOST) || size <= 0 || size > MAX_BYTES) continue;
             walls.add(new Wall(id, path));
         }
@@ -65,16 +99,24 @@ final class Wallhaven {
     }
 
     static String fileName(String id) {
-        return PREFIX + id + SUFFIX;
+        return fileName(Kind.SFW, id);
+    }
+
+    static String fileName(Kind kind, String id) {
+        return kind.prefix + id + SUFFIX;
     }
 
     /** Ids of the finished {@code wh-<id>.jpg} files; other names are ignored. */
     static Set<String> cachedIds(String[] fileNames) {
+        return cachedIds(fileNames, Kind.SFW);
+    }
+
+    static Set<String> cachedIds(String[] fileNames, Kind kind) {
         Set<String> ids = new HashSet<>();
         if (fileNames == null) return ids;
         for (String name : fileNames) {
-            if (name == null || !name.startsWith(PREFIX) || !name.endsWith(SUFFIX)) continue;
-            String id = name.substring(PREFIX.length(), name.length() - SUFFIX.length());
+            if (name == null || !name.startsWith(kind.prefix) || !name.endsWith(SUFFIX)) continue;
+            String id = name.substring(kind.prefix.length(), name.length() - SUFFIX.length());
             if (SAFE_ID.matcher(id).matches()) ids.add(id);
         }
         return ids;
@@ -108,8 +150,12 @@ final class Wallhaven {
 
     /** One captions.txt line per cached id, sorted: "wh-<id>.jpg<TAB>from wallhaven". */
     static List<String> captionLines(Set<String> ids) {
+        return captionLines(ids, Kind.SFW);
+    }
+
+    static List<String> captionLines(Set<String> ids, Kind kind) {
         List<String> lines = new ArrayList<>();
-        for (String id : new TreeSet<>(ids)) lines.add(fileName(id) + "\tfrom wallhaven");
+        for (String id : new TreeSet<>(ids)) lines.add(fileName(kind, id) + "\tfrom wallhaven");
         return lines;
     }
 }

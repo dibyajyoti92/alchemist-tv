@@ -69,7 +69,7 @@ final class WallpaperPlayer {
         this.root = root;
         all = config.wallpapers;
         single = config.wallpaper;
-        files = WallpaperSources.filter(all, single, WallpaperSources.effective(context));
+        files = WallpaperSources.filter(all, single, WallpaperSources.effective(context), WallpaperSources.nsfw(context));
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
         // The dim is painted into the picture (decode), so no full-screen shade layer is drawn on every frame.
@@ -183,8 +183,8 @@ final class WallpaperPlayer {
     }
 
     /** The refresh button's source chooser: rotate through {@code source}'s pictures from now, starting at once. */
-    void useSource(String source) {
-        List<File> chosen = WallpaperSources.filter(all, single, source);
+    void useSource(String source, boolean nsfw) {
+        List<File> chosen = WallpaperSources.filter(all, single, source, nsfw);
         files.clear();
         files.addAll(chosen);
         next();

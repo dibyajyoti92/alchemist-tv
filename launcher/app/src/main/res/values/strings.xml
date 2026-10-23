@@ -155,6 +155,10 @@
     <string name="source_tastemaker" translatable="false">Tastemaker</string>
     <string name="source_wallhaven" translatable="false">Wallhaven</string>
     <string name="source_both" translatable="false">Both</string>
+    <string name="source_nsfw_off" translatable="false">NSFW: off</string>
+    <string name="source_nsfw_on" translatable="false">NSFW: on</string>
+    <string name="nsfw_pin_title" translatable="false">Enter PIN</string>
+    <string name="nsfw_wrong_pin" translatable="false">Wrong PIN</string>
     <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->
     <string name="switch_to" translatable="false">Switch to</string>
     <!-- weather_line (Alchemist fork): the weather card's condition; English only like the rest of the fork. -->

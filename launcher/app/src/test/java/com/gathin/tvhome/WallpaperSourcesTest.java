@@ -69,4 +69,18 @@ public class WallpaperSourcesTest {
         assertEquals(Arrays.asList("001.jpg", "002.jpg"),
                 names(WallpaperSources.filter(files("001.jpg", "002.jpg"), single, WallpaperSources.BOTH)));
     }
+
+    @Test
+    public void nsfwPicturesPlayOnlyWithTheModeOn() {
+        String wn = "wn-ab12cd.jpg";
+        assertFalse(WallpaperSources.accepts(wn, WallpaperSources.BOTH, false));
+        assertTrue(WallpaperSources.accepts(wn, WallpaperSources.BOTH, true));
+        assertTrue(WallpaperSources.accepts(wn, WallpaperSources.WALLHAVEN, true));
+        assertFalse(WallpaperSources.accepts(wn, WallpaperSources.TASTEMAKER, true));
+        // Off: never shown, not even as the last-resort fallback.
+        assertEquals(Arrays.asList(TM, WH), names(WallpaperSources.filter(files(TM, WH, wn), null, WallpaperSources.BOTH, false)));
+        assertEquals(Arrays.asList(TM), names(WallpaperSources.filter(files(TM, wn), null, WallpaperSources.TASTEMAKER, false)));
+        assertTrue(WallpaperSources.filter(files(wn), null, WallpaperSources.BOTH, false).isEmpty());
+        assertEquals(Arrays.asList(TM, WH, wn), names(WallpaperSources.filter(files(TM, WH, wn), null, WallpaperSources.BOTH, true)));
+    }
 }
