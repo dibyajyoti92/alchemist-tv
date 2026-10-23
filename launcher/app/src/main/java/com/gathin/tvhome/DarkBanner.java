@@ -12,8 +12,9 @@ import java.util.ArrayDeque;
  * dark_banners (Alchemist fork): an app's light banner card (Netflix's and YouTube's are white) redrawn dark,
  * as the apps' own dark modes look. The white card behind the logo becomes near-black, dark text becomes white,
  * and brand colours keep their colour with their anti-aliased edges re-blended onto the dark card. White shapes
- * inside the logo (YouTube's play triangle) stay white: only light pixels connected to the banner's edge count as
- * the card. Banners that are already dark or colourful are left alone. The pixel rules are tested on the JVM.
+ * held by a brand colour (YouTube's play triangle in its red box) stay white; white held by dark text (the holes
+ * of o, b, e) goes dark with the card. Banners that are already dark or colourful are left alone. The pixel rules
+ * are tested on the JVM.
  */
 final class DarkBanner {
     /** The dark card, close to the streaming apps' own dark grey. */
@@ -44,10 +45,51 @@ final class DarkBanner {
     /** Redraws a light card dark, in place. */
     static void darken(int[] px, int w, int h) {
         boolean[] card = cardRegion(px, w, h);
+        boolean[] keep = colourHeldWhite(px, w, h, card);
         for (int i = 0; i < px.length; i++) {
-            if (!card[i] && isLight(px[i])) continue;   // white inside the logo stays white
-            px[i] = pixel(px[i]);
+            if (!keep[i]) px[i] = pixel(px[i]);
         }
+    }
+
+    /**
+     * Light pixels not on the card, grouped into enclosed shapes; a shape stays white when most of the pixels
+     * around it are a brand colour (chroma over 80), not dark neutral text.
+     */
+    private static boolean[] colourHeldWhite(int[] px, int w, int h, boolean[] card) {
+        boolean[] keep = new boolean[px.length], seen = card.clone();
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        java.util.List<Integer> shape = new java.util.ArrayList<>();
+        for (int start = 0; start < px.length; start++) {
+            if (seen[start] || !isLight(px[start])) continue;
+            shape.clear();
+            int colourful = 0, around = 0;
+            seen[start] = true;
+            queue.add(start);
+            while (!queue.isEmpty()) {
+                int i = queue.poll(), x = i % w, y = i / w;
+                shape.add(i);
+                int[] next = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
+                for (int n : next) {
+                    if (n < 0) continue;
+                    if (isLight(px[n])) {
+                        if (!seen[n]) {
+                            seen[n] = true;
+                            queue.add(n);
+                        }
+                    } else {
+                        around++;
+                        if (chroma(px[n]) > 80) colourful++;
+                    }
+                }
+            }
+            if (colourful * 2 > around) for (int i : shape) keep[i] = true;
+        }
+        return keep;
+    }
+
+    private static int chroma(int argb) {
+        int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
+        return Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
     }
 
     /**
@@ -56,7 +98,13 @@ final class DarkBanner {
      */
     static int pixel(int argb) {
         int alpha = argb >>> 24, r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
-        int min = Math.min(r, Math.min(g, b));
+        int min = Math.min(r, Math.min(g, b)), max = Math.max(r, Math.max(g, b));
+        if (max - min < 30) {
+            // Neutral (grey text and its edges): lightness flipped, text as dark as #3C or darker turns full white.
+            double t = Math.max(0, Math.min(1, (255 - (r + g + b) / 3.0) / (255 - 60)));
+            int v = (int) Math.round(CARD_V + t * (255 - CARD_V));
+            return (alpha << 24) | (v << 16) | (v << 8) | v;
+        }
         double a = 1 - min / 255.0;
         if (a < 0.02) return (alpha << 24) | (CARD & 0xFFFFFF);
         double cr = unblend(r, a), cg = unblend(g, a), cb = unblend(b, a);
