@@ -771,12 +771,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * VIEW_INPUTS, forwarded by InputsRequestActivity while handle_view_inputs is on: open the Inputs menu once
      * the pill is on screen. The intent is replaced so a later recreate() does not
      * open it again. Nothing to do when the TV has no inputs to list (the pill is hidden then).
-     * top_menu hides the pill, so the list hangs under the gear there, as in showInputs().
+     * The list hangs where showInputs() puts it (inputsAnchor()).
      */
     private boolean openInputsIfAsked(Intent intent) {
         if (intent == null || !ACTION_VIEW_INPUTS.equals(intent.getAction())) return false;
         setIntent(new Intent(Intent.ACTION_MAIN));
-        View anchor = topMenu || navSettings != null ? settingsAnchor() : btnInputs;
+        View anchor = inputsAnchor();
         if (anchor.getVisibility() != View.VISIBLE) return true;
         if (anchor.isLaidOut()) {
             anchor.requestFocus();
@@ -2535,8 +2535,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ColorStateList wifiOnlineTint, wifiPlainTint;
     /** The app library button in the top bar (library_button). */
     private View btnLibraryTop;
-    /** alchemist_header's "home" and gear; null while the fork header is off. */
-    private View navHome, navSettings;
+    /** alchemist_header's "home", "inputs" and gear; null while the fork header is off. */
+    private View navHome, navInputs, navSettings;
     /** switch_row: the row under the dock (null when the switch is off) and its pills, first (nearest the label) first. */
     private LinearLayout switchRow;
     private final List<View> switchPills = new ArrayList<>();
@@ -2830,11 +2830,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             openSourcePanel();
             return;
         }
-        // top_menu: the pill is gone, so the list hangs under the gear, growing inward from the right.
-        // Read the switch, not the pill: show_inputs_pill=false hides the pill too, and there the list
-        // keeps its usual place.
-        boolean underGear = topMenu || navSettings != null;   // the fork header has no Inputs pill either
-        View anchor = underGear ? settingsAnchor() : btnInputs;
+        View anchor = inputsAnchor();
+        boolean underGear = anchor != btnInputs && anchor != navInputs;   // grows inward from the right
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
 
@@ -3074,6 +3071,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- launcher settings and module cards -------------------------------------------------------
 
+    /**
+     * What the Inputs menu hangs under: the fork header's "inputs"; with top_menu the pill is gone, so the gear;
+     * else the Inputs pill. Read the switch, not the pill: show_inputs_pill=false hides the pill too, and there the
+     * list keeps its usual place.
+     */
+    private View inputsAnchor() {
+        if (navInputs != null) return navInputs;
+        return topMenu ? settingsAnchor() : btnInputs;
+    }
+
     /** The view the gear's popups hang under: the fork header's gear when it is on, else the Settings pill. */
     private View settingsAnchor() {
         return navSettings != null ? navSettings : findViewById(R.id.btnSettings);
@@ -3097,6 +3104,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnLibraryTop = navApps;   // closing a library opened from the top bar gives focus back to "apps"
         navSettings.setOnClickListener(v -> btnSettings.callOnClick());
         navSettings.setOnLongClickListener(v -> btnSettings.performLongClick());
+        navInputs = findViewById(R.id.navInputs);
+        navInputs.setOnClickListener(v -> showInputs());
         View navSearch = findViewById(R.id.navSearch);
         navSearch.setOnClickListener(v -> openSearch());
         // Left and Right stop at the ends through nextFocus* in header_alchemist; Up has nowhere to go, and
@@ -3109,7 +3118,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
         };
-        for (View item : new View[]{navHome, navApps, navSearch, navSettings}) {
+        for (View item : new View[]{navHome, navApps, navInputs, navSearch, navSettings}) {
             item.setOnKeyListener(navKeys);
         }
     }

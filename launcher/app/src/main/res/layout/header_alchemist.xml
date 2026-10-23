@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, search, settings and a
+<!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, inputs, search, settings and a
      24-hour clock at the right (weather_line's card hangs under the clock: layout/weather_card). Sizes are the approved mockup's
      pixels at 1920x1080 halved, since the TV draws 2 px per dp. Nav items carry 8dp padding for their focus
      wash, so the 6dp margins between them read as the mockup's 22dp gaps. -->
@@ -48,6 +48,14 @@
         android:layout_marginStart="6dp"
         android:text="@string/nav_apps"
         android:nextFocusLeft="@id/navHome"
+        android:nextFocusRight="@+id/navInputs" />
+
+    <TextView
+        android:id="@+id/navInputs"
+        style="@style/NavText"
+        android:layout_marginStart="6dp"
+        android:text="@string/nav_inputs"
+        android:nextFocusLeft="@id/navApps"
         android:nextFocusRight="@+id/navSearch" />
 
     <ImageButton
@@ -55,7 +63,7 @@
         style="@style/NavIcon"
         android:src="@drawable/ic_search"
         android:contentDescription="@string/nav_search"
-        android:nextFocusLeft="@id/navApps"
+        android:nextFocusLeft="@id/navInputs"
         android:nextFocusRight="@+id/navSettings" />
 
     <ImageButton
