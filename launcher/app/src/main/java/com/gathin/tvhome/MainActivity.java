@@ -306,11 +306,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         @Override
         public void onInputAdded(String inputId) {
             updateInputsButton();
+            buildSwitchRow();
         }
 
         @Override
         public void onInputRemoved(String inputId) {
             updateInputsButton();
+            buildSwitchRow();
         }
     };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
@@ -709,6 +711,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
         if (cfg.alchemistHeader) setUpAlchemistHeader(btnSettings);
+        if (cfg.switchRow) switchRow = findViewById(R.id.switchRow);
         if (cfg.weatherLine && cfg.alchemistHeader) {
             weatherLine = new WeatherLine(findViewById(R.id.weather), findViewById(R.id.weatherIcon),
                     findViewById(R.id.weatherTemp), getString(R.string.latitude), getString(R.string.longitude));
@@ -885,6 +888,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             updateWifiLabel();
             updateInputsButton();
+            buildSwitchRow();
             pillsShown = true;
         }
         if (showStats) startStats();
@@ -2176,6 +2180,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
             if (position >= lastRowStart) {
                 if (adapter.isLibraryAt(count)) focusLibrary();
+                else if (!switchPills.isEmpty()) {
+                    switchPills.get(0).requestFocus();
+                    grid.playSoundEffect(SoundEffectConstants.NAVIGATION_DOWN);
+                }
                 return true;
             }
             target = Math.min(position + COLUMNS, count - 1);
@@ -2418,6 +2426,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     if (isDestroyed()) return;
                     updateWifiLabel();
                     updateInputsButton();
+                    buildSwitchRow();
                 });
                 return true;
             }
@@ -2525,6 +2534,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View btnLibraryTop;
     /** alchemist_header's "home" and gear; null while the fork header is off. */
     private View navHome, navSettings;
+    /** switch_row: the row under the dock (null when the switch is off) and its pills, first (nearest the label) first. */
+    private LinearLayout switchRow;
+    private final List<View> switchPills = new ArrayList<>();
     /** The open library came from that button: closing it returns there instead of scrolling to the grid's end. */
     private boolean libraryFromTopBar;
 
@@ -2623,6 +2635,75 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
     }
+
+    /** switch_row: a pill for each input named in Settings > Inputs (the first three, in the Inputs menu's order),
+     *  then Live TV. Rebuilt on resume and when inputs come and go, as a name can change while Home is away. */
+    private void buildSwitchRow() {
+        if (switchRow == null) return;
+        boolean hadFocus = switchRow.hasFocus();
+        for (View pill : switchPills) switchRow.removeView(pill);
+        switchPills.clear();
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        List<View> named = new ArrayList<>();
+        if (tim != null) {
+            forEachListedInput(tim, (input, port, hdmi, cec, custom, state) -> {
+                if (custom == null || custom.toString().trim().isEmpty() || custom.toString().equals(port)) return;
+                String name = custom.toString();
+                String id = input.getId();
+                named.add(switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, () -> openInput(id)));
+            });
+        }
+        switchPills.addAll(SwitchRow.firstNamed(named, 3));
+        Intent liveTv = liveTvMenuIntent(tim);
+        if (liveTv != null) {
+            switchPills.add(switchPill(SwitchRow.Icon.TV, getString(R.string.live_tv), null, () -> open(liveTv)));
+        }
+        int gap = (int) (11 * density);
+        for (View pill : switchPills) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // Hebrew: the label sits on the right and the pills grow leftwards from it.
+            if (rtlAppGrid) lp.rightMargin = gap; else lp.leftMargin = gap;
+            switchRow.addView(pill, rtlAppGrid ? 0 : switchRow.getChildCount(), lp);
+        }
+        switchRow.setVisibility(switchPills.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!hadFocus) return;
+        if (switchPills.isEmpty()) focusTile(lastFocused % COLUMNS);
+        else switchPills.get(0).requestFocus();
+    }
+
+    private View switchPill(SwitchRow.Icon icon, String label, String port, Runnable action) {
+        View pill = getLayoutInflater().inflate(R.layout.item_switch_pill, switchRow, false);
+        ((ImageView) pill.findViewById(R.id.pillIcon)).setImageResource(
+                icon == SwitchRow.Icon.CONTROLLER ? R.drawable.ic_controller
+                        : icon == SwitchRow.Icon.STICK ? R.drawable.ic_stick
+                        : icon == SwitchRow.Icon.TV ? R.drawable.ic_tv_outline : R.drawable.ic_hdmi);
+        ((TextView) pill.findViewById(R.id.pillLabel)).setText(label);
+        if (port != null) {
+            TextView portView = pill.findViewById(R.id.pillPort);
+            portView.setText(port);
+            portView.setVisibility(View.VISIBLE);
+        }
+        pill.setContentDescription(port == null ? label : label + ", " + port);
+        pill.setOnClickListener(v -> action.run());
+        pill.setOnKeyListener(switchPillKeys);
+        return pill;
+    }
+
+    /** Up goes back to the dock tile Down came from; Down and the row's ends stay put, so focus never escapes. */
+    private final View.OnKeyListener switchPillKeys = (v, keyCode, event) -> {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            focusTile(lastFocused % COLUMNS);
+            v.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return true;
+        int last = switchPills.size() - 1;
+        View leftmost = switchPills.get(rtlAppGrid ? last : 0), rightmost = switchPills.get(rtlAppGrid ? 0 : last);
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v == leftmost;
+        return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v == rightmost;
+    };
 
     /** boot_to_live_tv: the first time Home comes up after the TV starts, open the Live TV app instead. Once per
      *  boot, keyed on Settings.Global.BOOT_COUNT, so a later Home press stays on Home. */
@@ -2756,103 +2837,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         final PopupWindow popup = glassPopup(panel, width);
 
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        boolean sawNonHdmi = false;
-        String tunerId = null;
-        boolean tunerIsHw = false;
-        boolean tunerIsAnalog = false;
         if (tim != null) {
-            List<TvInputInfo> inputs = new ArrayList<>(tim.getTvInputList());
-            // HDMI ports first in port order, then AV and the rest.
-            Collections.sort(inputs, (a, b) -> {
-                boolean ha = a.getType() == TvInputInfo.TYPE_HDMI, hb = b.getType() == TvInputInfo.TYPE_HDMI;
-                if (ha != hb) return ha ? -1 : 1;
-                return String.valueOf(a.loadLabel(this)).compareToIgnoreCase(String.valueOf(b.loadLabel(this)));
-            });
-            // An HDMI-CEC device (an Apple TV, a soundbar) gets an input of its own whose parent is the
-            // port it sits on, so the port and the device would each get a row (Vestel MT7332: "HDMI 1"
-            // and "HDMI Apple TV"). The device takes its port's row instead, and a bare port is listed
-            // only when nothing on it speaks CEC.
-            Set<String> inputIds = new HashSet<>();
-            for (TvInputInfo info : inputs) inputIds.add(info.getId());
-            Map<String, List<TvInputInfo>> cecDevices = new HashMap<>();
-            for (TvInputInfo info : inputs) {
-                String parent = info.getParentId();
-                if (parent == null || !inputIds.contains(parent)) continue;
-                if (!info.isPassthroughInput() || info.isHidden(this)) continue;
-                List<TvInputInfo> onPort = cecDevices.get(parent);
-                if (onPort == null) cecDevices.put(parent, onPort = new ArrayList<>());
-                onPort.add(info);
-            }
-            // Some TVs (Sony) report every HDMI port as connected whether or not anything is plugged in,
-            // so drop the HDMI status then. A TV with every port really in use loses it too.
-            int hdmiPorts = 0, hdmiConnected = 0;
-            for (TvInputInfo info : inputs) {
-                if (!info.isPassthroughInput() || info.getType() != TvInputInfo.TYPE_HDMI) continue;
-                if (info.getParentId() != null && inputIds.contains(info.getParentId())) continue;
-                hdmiPorts++;
-                if (tim.getInputState(info.getId()) == TvInputManager.INPUT_STATE_CONNECTED) hdmiConnected++;
-            }
-            boolean hdmiStateBogus = hdmiPorts > 1 && hdmiConnected == hdmiPorts;
-            for (TvInputInfo info : inputs) {
-                if (info.getType() == TvInputInfo.TYPE_TUNER
-                        && (info.getServiceInfo().applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
-                        && (liveTvInputId.isEmpty() || liveTvInputId.equals(info.getId()))) {
-                    // Prefer a hardware tuner: the framework names those ".../HW<n>". System apps such as
-                    // AirPlay also register software inputs of type TUNER and may sort first (seen on TCL G05).
-                    // Among tuners of the same kind, skip an analog input when another is present.
-                    // MediaTek names them AnalogInputService and TunerInputService; alphabetical order
-                    // would pick the analog one, and Live TV then opens a dead ATV source.
-                    boolean hw = info.getId().matches(".*/HW\\d+$");
-                    boolean analog = info.getId().toLowerCase(Locale.ROOT).contains("analog");
-                    boolean better = tunerId == null
-                            || (hw && !tunerIsHw)
-                            || (hw == tunerIsHw && tunerIsAnalog && !analog)
-                            || (hw == tunerIsHw && analog == tunerIsAnalog
-                                    && info.getId().compareTo(tunerId) < 0);
-                    if (better) {
-                        tunerId = info.getId();
-                        tunerIsHw = hw;
-                        tunerIsAnalog = analog;
-                    }
-                }
-                // Inputs hidden in the TV's Settings > Inputs stay out of the menu too.
-                if (!info.isPassthroughInput() || info.isHidden(this)) continue;
-                // input_sources can leave out ports the board reports but the set does not have ("HW8=-").
-                if (Integer.valueOf(-1).equals(mappedSource(info.getId()))) continue;
-                // A CEC device's row is added with its port, below.
-                if (info.getParentId() != null && inputIds.contains(info.getParentId())) continue;
-                CharSequence l = info.loadLabel(this);
-                String label = l == null ? info.getId() : l.toString();
-                boolean hdmi = info.getType() == TvInputInfo.TYPE_HDMI;
-                if (hdmi && !label.toUpperCase(Locale.ROOT).contains("HDMI")) label = "HDMI " + label;
-                CharSequence custom = info.loadCustomLabel(this);
-                boolean named = custom != null && custom.length() > 0 && !custom.toString().equals(label);
-                if (!hdmi && rows.getChildCount() > 0 && !sawNonHdmi) addSeparator(rows);
-                if (!hdmi) sawNonHdmi = true;
-                List<TvInputInfo> devices = cecDevices.get(info.getId());
-                if (devices != null) {
-                    // "Apple TV · HDMI 1": the device's own name (or the one given to it or to its port in
-                    // Settings > Inputs), then the port. Opening the device's input also makes it the CEC
-                    // active source, which wakes it.
-                    for (TvInputInfo device : devices) {
-                        CharSequence name = device.loadCustomLabel(this);
-                        if (name == null || name.length() == 0) name = named ? custom : device.loadLabel(this);
-                        String deviceLabel = name == null || name.length() == 0 ? label : name + " \u00B7 " + label;
-                        final String deviceId = device.getId();
-                        int state = hdmiStateBogus ? -1 : tim.getInputState(deviceId);
-                        addInputRow(rows, popup, R.drawable.ic_input, deviceLabel, state, () -> openInput(deviceId));
-                    }
-                    continue;
-                }
-                // The name given in Settings > Inputs (e.g. "MacBook Pro") goes first, the port after it.
-                if (named) label = custom + " \u00B7 " + label;
-                final String id = info.getId();
-                // Analog AV jacks have no hotplug detection, and some TVs report them as always connected
-                // (TCL Smart TV Pro G03 says "Connected" with nothing plugged in), so AV rows show no state.
-                int state = !hdmi || hdmiStateBogus ? -1 : tim.getInputState(id);
-                addInputRow(rows, popup, hdmi ? R.drawable.ic_input : R.drawable.ic_av, label, state,
+            boolean[] sawNonHdmi = {false};
+            forEachListedInput(tim, (input, port, hdmi, cec, custom, state) -> {
+                if (!hdmi && rows.getChildCount() > 0 && !sawNonHdmi[0]) addSeparator(rows);
+                if (!hdmi) sawNonHdmi[0] = true;
+                // "Apple TV · HDMI 1": the name given in Settings > Inputs (e.g. "MacBook Pro") or a CEC device's
+                // own name goes first, the port after it. Opening a CEC device's input also makes it the active
+                // source, which wakes it.
+                CharSequence name = custom != null || !cec ? custom : input.loadLabel(this);
+                String label = name == null || name.length() == 0 ? port : name + " \u00B7 " + port;
+                final String id = input.getId();
+                addInputRow(rows, popup, hdmi || cec ? R.drawable.ic_input : R.drawable.ic_av, label, state,
                         () -> openInput(id));
-            }
+            });
         }
         // Coocaa OS registers nothing with TvInputManager; com.skyworth.tv lists its sources instead.
         if (rows.getChildCount() == 0) {
@@ -2870,24 +2868,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (rows.getChildCount() == 0 && !sourcePanelService.isEmpty()) {
             addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, this::openSourcePanel);
         }
-        Intent liveTv = liveTvIntent();
-        if (liveTv != null && tunerId != null) {
-            // Tune that input only when the Live TV package itself handles the URI.
-            // The unrestricted input player also resolves it (that is how HDMI opens), but on the
-            // AIWA AI PONT SA that player stays black, and the Live TV package does not handle the
-            // URI at all, which used to toast "Not available on this TV". Keep the leanback activity
-            // then: it is the same path as the Live TV tile. Do not drop the package restriction.
-            // An explicit tuner uses its channel collection (e.g. DVB-S rather than DVB-T/C).
-            // Keep the legacy passthrough route for automatic selection: some OEM players need it.
-            // If the configured input is absent, tunerId stays null and the app opens normally.
-            boolean configured = !liveTvInputId.isEmpty();
-            Intent tuned = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(configured ? TvContract.buildChannelsUriForInput(tunerId)
-                                    : TvContract.buildChannelUriForPassthroughInput(tunerId),
-                            configured ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
-                    .setPackage(liveTvPkg);
-            if (tuned.resolveActivity(getPackageManager()) != null) liveTv = tuned;
-        }
+        Intent liveTv = liveTvMenuIntent(tim);
         if (liveTv != null) {
             if (rows.getChildCount() > 0) addSeparator(rows);
             final Intent liveTvIntent = liveTv;
@@ -2905,6 +2886,126 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int alignment = getResources().getBoolean(R.bool.rtl_menu_bar) != underGear ? Gravity.END : Gravity.START;
         dropIn(popup, panel, anchor, alignment);
         rows.getChildAt(0).requestFocus();
+    }
+
+    /** One input as the Inputs menu lists it: the input to open (a port, or the HDMI-CEC device on it), its port's
+     *  label ("HDMI 1"), whether the port is HDMI, whether the input is a CEC device, the name given in
+     *  Settings > Inputs to it or to its port (null when there is none), and its connection state (-1: not shown). */
+    private interface ListedInput {
+        void accept(TvInputInfo input, String port, boolean hdmi, boolean cec, CharSequence custom, int state);
+    }
+
+    /** The passthrough inputs the Inputs menu lists, in its order. Shared with the switch row (switch_row). */
+    private void forEachListedInput(TvInputManager tim, ListedInput out) {
+        List<TvInputInfo> inputs = new ArrayList<>(tim.getTvInputList());
+        // HDMI ports first in port order, then AV and the rest.
+        Collections.sort(inputs, (a, b) -> {
+            boolean ha = a.getType() == TvInputInfo.TYPE_HDMI, hb = b.getType() == TvInputInfo.TYPE_HDMI;
+            if (ha != hb) return ha ? -1 : 1;
+            return String.valueOf(a.loadLabel(this)).compareToIgnoreCase(String.valueOf(b.loadLabel(this)));
+        });
+        // An HDMI-CEC device (an Apple TV, a soundbar) gets an input of its own whose parent is the
+        // port it sits on, so the port and the device would each get a row (Vestel MT7332: "HDMI 1"
+        // and "HDMI Apple TV"). The device takes its port's row instead, and a bare port is listed
+        // only when nothing on it speaks CEC.
+        Set<String> inputIds = new HashSet<>();
+        for (TvInputInfo info : inputs) inputIds.add(info.getId());
+        Map<String, List<TvInputInfo>> cecDevices = new HashMap<>();
+        for (TvInputInfo info : inputs) {
+            String parent = info.getParentId();
+            if (parent == null || !inputIds.contains(parent)) continue;
+            if (!info.isPassthroughInput() || info.isHidden(this)) continue;
+            List<TvInputInfo> onPort = cecDevices.get(parent);
+            if (onPort == null) cecDevices.put(parent, onPort = new ArrayList<>());
+            onPort.add(info);
+        }
+        // Some TVs (Sony) report every HDMI port as connected whether or not anything is plugged in,
+        // so drop the HDMI status then. A TV with every port really in use loses it too.
+        int hdmiPorts = 0, hdmiConnected = 0;
+        for (TvInputInfo info : inputs) {
+            if (!info.isPassthroughInput() || info.getType() != TvInputInfo.TYPE_HDMI) continue;
+            if (info.getParentId() != null && inputIds.contains(info.getParentId())) continue;
+            hdmiPorts++;
+            if (tim.getInputState(info.getId()) == TvInputManager.INPUT_STATE_CONNECTED) hdmiConnected++;
+        }
+        boolean hdmiStateBogus = hdmiPorts > 1 && hdmiConnected == hdmiPorts;
+        for (TvInputInfo info : inputs) {
+            // Inputs hidden in the TV's Settings > Inputs stay out of the menu too.
+            if (!info.isPassthroughInput() || info.isHidden(this)) continue;
+            // input_sources can leave out ports the board reports but the set does not have ("HW8=-").
+            if (Integer.valueOf(-1).equals(mappedSource(info.getId()))) continue;
+            // A CEC device's row is added with its port, below.
+            if (info.getParentId() != null && inputIds.contains(info.getParentId())) continue;
+            CharSequence l = info.loadLabel(this);
+            String label = l == null ? info.getId() : l.toString();
+            boolean hdmi = info.getType() == TvInputInfo.TYPE_HDMI;
+            if (hdmi && !label.toUpperCase(Locale.ROOT).contains("HDMI")) label = "HDMI " + label;
+            CharSequence custom = info.loadCustomLabel(this);
+            boolean named = custom != null && custom.length() > 0 && !custom.toString().equals(label);
+            List<TvInputInfo> devices = cecDevices.get(info.getId());
+            if (devices != null) {
+                // The device's own given name, or the one given to its port.
+                for (TvInputInfo device : devices) {
+                    CharSequence name = device.loadCustomLabel(this);
+                    if (name == null || name.length() == 0) name = named ? custom : null;
+                    out.accept(device, label, hdmi, true, name, hdmiStateBogus ? -1 : tim.getInputState(device.getId()));
+                }
+                continue;
+            }
+            // Analog AV jacks have no hotplug detection, and some TVs report them as always connected
+            // (TCL Smart TV Pro G03 says "Connected" with nothing plugged in), so AV rows show no state.
+            out.accept(info, label, hdmi, false, named ? custom : null,
+                    !hdmi || hdmiStateBogus ? -1 : tim.getInputState(info.getId()));
+        }
+    }
+
+    /** Live TV as the Inputs menu opens it: tuned to the TV's own tuner input where the Live TV app takes that. */
+    private Intent liveTvMenuIntent(TvInputManager tim) {
+        Intent liveTv = liveTvIntent();
+        if (liveTv == null || tim == null) return liveTv;
+        String tunerId = null;
+        boolean tunerIsHw = false;
+        boolean tunerIsAnalog = false;
+        for (TvInputInfo info : tim.getTvInputList()) {
+            if (info.getType() == TvInputInfo.TYPE_TUNER
+                    && (info.getServiceInfo().applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                    && (liveTvInputId.isEmpty() || liveTvInputId.equals(info.getId()))) {
+                // Prefer a hardware tuner: the framework names those ".../HW<n>". System apps such as
+                // AirPlay also register software inputs of type TUNER and may sort first (seen on TCL G05).
+                // Among tuners of the same kind, skip an analog input when another is present.
+                // MediaTek names them AnalogInputService and TunerInputService; alphabetical order
+                // would pick the analog one, and Live TV then opens a dead ATV source.
+                boolean hw = info.getId().matches(".*/HW\\d+$");
+                boolean analog = info.getId().toLowerCase(Locale.ROOT).contains("analog");
+                boolean better = tunerId == null
+                        || (hw && !tunerIsHw)
+                        || (hw == tunerIsHw && tunerIsAnalog && !analog)
+                        || (hw == tunerIsHw && analog == tunerIsAnalog
+                                && info.getId().compareTo(tunerId) < 0);
+                if (better) {
+                    tunerId = info.getId();
+                    tunerIsHw = hw;
+                    tunerIsAnalog = analog;
+                }
+            }
+        }
+        if (tunerId == null) return liveTv;
+        // Tune that input only when the Live TV package itself handles the URI.
+        // The unrestricted input player also resolves it (that is how HDMI opens), but on the
+        // AIWA AI PONT SA that player stays black, and the Live TV package does not handle the
+        // URI at all, which used to toast "Not available on this TV". Keep the leanback activity
+        // then: it is the same path as the Live TV tile. Do not drop the package restriction.
+        // An explicit tuner uses its channel collection (e.g. DVB-S rather than DVB-T/C).
+        // Keep the legacy passthrough route for automatic selection: some OEM players need it.
+        // If the configured input is absent, tunerId stays null and the app opens normally.
+        boolean configured = !liveTvInputId.isEmpty();
+        Intent tuned = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(configured ? TvContract.buildChannelsUriForInput(tunerId)
+                                : TvContract.buildChannelUriForPassthroughInput(tunerId),
+                        configured ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
+                .setPackage(liveTvPkg);
+        if (tuned.resolveActivity(getPackageManager()) != null) liveTv = tuned;
+        return liveTv;
     }
 
     private PopupWindow glassPopup(View panel, int width) {

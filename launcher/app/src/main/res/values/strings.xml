@@ -150,6 +150,8 @@
     <string name="nav_home" translatable="false">home</string>
     <string name="nav_apps" translatable="false">apps</string>
     <string name="nav_search" translatable="false">Search</string>
+    <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->
+    <string name="switch_to" translatable="false">Switch to</string>
     <!-- weather_line (Alchemist fork): the header weather icon's spoken condition; English only like the rest of the fork. -->
     <string name="weather_clear" translatable="false">Clear</string>
     <string name="weather_clouds" translatable="false">Cloudy</string>

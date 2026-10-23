@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One switch_row pill: icon, the input's name, then its port in small dim text ("PlayStation 5  HDMI 1"). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="34dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="17dp"
+    android:paddingEnd="17dp"
+    android:background="@drawable/bg_switch_pill"
+    android:focusable="true"
+    android:clickable="true">
+
+    <ImageView
+        android:id="@+id/pillIcon"
+        android:layout_width="19dp"
+        android:layout_height="19dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/pillLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:singleLine="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12.5sp"
+        android:fontFamily="@string/font_regular"
+        android:includeFontPadding="false" />
+
+    <TextView
+        android:id="@+id/pillPort"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:singleLine="true"
+        android:textColor="#8CFFFFFF"
+        android:textSize="9.5sp"
+        android:fontFamily="@string/font_regular"
+        android:includeFontPadding="false"
+        android:visibility="gone" />
+</LinearLayout>
