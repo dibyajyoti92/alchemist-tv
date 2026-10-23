@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, inputs, search, settings and a
-     24-hour clock at the right (weather_line's card hangs under the clock: layout/weather_card). Sizes are the approved mockup's
-     pixels at 1920x1080 halved, since the TV draws 2 px per dp. Nav items carry 8dp padding for their focus
-     wash, so the 6dp margins between them read as the mockup's 22dp gaps. -->
+<!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, inputs, search, next wallpaper,
+     settings and a 24-hour clock at the right (weather_line's card hangs under the clock: layout/weather_card).
+     Sizes are the approved mockup's pixels at 1920x1080 halved, since the TV draws 2 px per dp. Nav items carry 8dp
+     padding for their focus wash, so the 6dp margins between them read as the mockup's 22dp gaps. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -64,6 +64,14 @@
         android:src="@drawable/ic_search"
         android:contentDescription="@string/nav_search"
         android:nextFocusLeft="@id/navInputs"
+        android:nextFocusRight="@+id/navRefresh" />
+
+    <ImageButton
+        android:id="@+id/navRefresh"
+        style="@style/NavIcon"
+        android:src="@drawable/ic_refresh"
+        android:contentDescription="@string/nav_refresh"
+        android:nextFocusLeft="@id/navSearch"
         android:nextFocusRight="@+id/navSettings" />
 
     <ImageButton
@@ -71,7 +79,7 @@
         style="@style/NavIcon"
         android:src="@drawable/ic_settings_outline"
         android:contentDescription="@string/settings"
-        android:nextFocusLeft="@id/navSearch"
+        android:nextFocusLeft="@id/navRefresh"
         android:nextFocusRight="@id/navSettings" />
 
     <!-- Always 24-hour, whatever the TV's 12/24-hour setting. -->

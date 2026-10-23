@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- alchemist_header: outline refresh icon (Tabler), white 1.6 stroke; the next wallpaper. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="15dp" android:height="15dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M20,11a8.1,8.1 0 0,0 -15.5,-2m-0.5,-4v4h4M4,13a8.1,8.1 0 0,0 15.5,2m0.5,4v-4h-4" />
+</vector>

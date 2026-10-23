@@ -163,7 +163,23 @@ final class WallpaperPlayer {
             selected = WallpaperRotation.pick(playable, previous, order, random);
         }
         if (selected == null || selected.getName().equals(displayed)) return;
-        File next = selected;
+        load(selected, !selected.getName().equals(previous) || changed == 0);
+    }
+
+    /**
+     * alchemist_header's refresh button: another picture now, chosen as a timed change would be, and the rotation
+     * timer restarted from it. Nothing happens with fewer than two pictures to choose from.
+     */
+    void next() {
+        if (!active || closed || loading) return;
+        List<File> playable = playable();
+        if (playable.size() < 2) return;
+        File selected = WallpaperRotation.pick(playable, displayed, order, random);
+        if (selected != null && !selected.getName().equals(displayed)) load(selected, true);
+    }
+
+    /** Decodes a picture in the background and puts it on screen; save records it with the time of the change. */
+    private void load(File next, boolean save) {
         loading = true;
         decoder.execute(() -> {
             Bitmap bitmap = decode(next);
@@ -182,7 +198,7 @@ final class WallpaperPlayer {
                 show(bitmap);
                 displayed = next.getName();
                 showCaption(true);
-                if (!displayed.equals(previous) || changed == 0) {
+                if (save) {
                     preferences.edit().putString("image", displayed)
                             .putLong("changed", System.currentTimeMillis()).apply();
                 }

@@ -3108,6 +3108,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         navInputs.setOnClickListener(v -> showInputs());
         View navSearch = findViewById(R.id.navSearch);
         navSearch.setOnClickListener(v -> openSearch());
+        View navRefresh = findViewById(R.id.navRefresh);
+        navRefresh.setOnClickListener(v -> wallpaperPlayer.next());
         // Left and Right stop at the ends through nextFocus* in header_alchemist; Up has nowhere to go, and
         // Down goes back to the dock tile Up came from.
         View.OnKeyListener navKeys = (v, keyCode, event) -> {
@@ -3118,7 +3120,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
         };
-        for (View item : new View[]{navHome, navApps, navInputs, navSearch, navSettings}) {
+        for (View item : new View[]{navHome, navApps, navInputs, navSearch, navRefresh, navSettings}) {
             item.setOnKeyListener(navKeys);
         }
     }

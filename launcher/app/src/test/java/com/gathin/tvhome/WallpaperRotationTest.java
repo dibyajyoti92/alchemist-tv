@@ -81,6 +81,27 @@ public class WallpaperRotationTest {
     }
 
     @Test
+    public void nextNeverRepeatsCurrent() {
+        // The header's refresh button: a shuffled pick never lands on the picture already shown.
+        List<File> images = Arrays.asList(new File("a.jpg"), new File("b.jpg"), new File("c.jpg"));
+        Random random = new Random(7);
+        String current = "b.jpg";
+        for (int i = 0; i < 50; i++) {
+            String next = WallpaperRotation.pick(images, current, WallpaperRotation.ORDER_SHUFFLE, random).getName();
+            assertNotEquals(current, next);
+            current = next;
+        }
+    }
+
+    @Test
+    public void nextWithOnePictureKeepsIt() {
+        // pick returns the only picture, so WallpaperPlayer.next() treats "same as shown" as nothing to do.
+        List<File> one = Collections.singletonList(new File("a.jpg"));
+        assertEquals("a.jpg", WallpaperRotation.pick(one, "a.jpg", WallpaperRotation.ORDER_SHUFFLE, new Random(7)).getName());
+        assertEquals("a.jpg", WallpaperRotation.pick(one, "a.jpg", WallpaperRotation.ORDER_SEQUENTIAL, new Random(7)).getName());
+    }
+
+    @Test
     public void findsTheFirstPictureWhenThePreviousOneIsGone() {
         List<File> images = Arrays.asList(new File("a.jpg"), new File("b.jpg"));
         assertEquals("a.jpg", WallpaperRotation.next(images, "deleted.jpg").getName());
