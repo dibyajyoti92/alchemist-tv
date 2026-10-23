@@ -377,4 +377,7 @@
     <!-- Alchemist fork: light app banners (Netflix, YouTube) redrawn as dark cards, logos kept; banners that are
          already dark or colourful stay as they are. -->
     <bool name="dark_banners">true</bool>
+    <!-- Alchemist fork: with hero_text set, the hero shows a line for the moment (time of day, weekday, weather)
+         under today's date instead of the fixed text, new on each return to Home. -->
+    <bool name="hero_greetings">true</bool>
 </resources>

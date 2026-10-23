@@ -4,17 +4,25 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * weather_line: the weather card under the Alchemist header's clock (an animated sky icon, the temperature and
- * "Partly cloudy · Bengaluru"), from Open-Meteo, refreshed every 30 minutes while Home is visible. The card stays
+ * weather_line: the iOS-style weather card under the Alchemist header's clock: the place, temperature, an animated
+ * sky (the moon on clear nights), condition, today's high and low, feels-like, humidity and wind, then the week
+ * with an animated icon, rain chance and a low-to-high bar per day. From Open-Meteo, refreshed every 30 minutes
+ * while Home is visible. The card stays
  * hidden until the first good reading; a failed fetch keeps the last one, and after 3 hours without a good one the
  * card is hidden again. Readings are kept in memory only, so a fresh process fetches on its first start().
  */
@@ -24,11 +32,14 @@ final class WeatherLine {
     private static final int TIMEOUT_MS = 15_000;
     private static final int MAX_BYTES = 64 * 1024;
 
+    private static final long ROW_FRAME_MS = 66;   // the week's small icons at ~15 fps
+    private static final int RAIN_SHOWN_PCT = 20;
+
     private final View container;
     private final WeatherIconView icon;
-    private final TextView temp;
-    private final TextView condition;
-    private final String place;
+    private final TextView temp, condition, highLow, details;
+    private final ViewGroup days;
+    private final List<WeatherIconView> rowIcons = new ArrayList<>();
     /** Animations on and reduced motion off: the icon moves; otherwise it is a still frame. */
     private final boolean motion;
     private final String url;
@@ -38,24 +49,33 @@ final class WeatherLine {
 
     private boolean running;
     private boolean fetching;
-    private Weather.Reading last;
+    private Weather.Forecast last;
     private long lastReadingMs;   // SystemClock.elapsedRealtime of the last good reading
 
-    WeatherLine(View container, WeatherIconView icon, TextView temp, TextView condition, String place,
-                String lat, String lon, boolean motion) {
-        this.container = container;
-        this.icon = icon;
-        this.temp = temp;
-        this.condition = condition;
-        this.place = place;
+    WeatherLine(View card, String place, String lat, String lon, boolean motion) {
+        this.container = card;
+        this.icon = card.findViewById(R.id.weatherIcon);
+        this.temp = card.findViewById(R.id.weatherTemp);
+        this.condition = card.findViewById(R.id.weatherCondition);
+        this.highLow = card.findViewById(R.id.weatherHighLow);
+        this.details = card.findViewById(R.id.weatherDetails);
+        this.days = card.findViewById(R.id.weatherDays);
+        ((TextView) card.findViewById(R.id.weatherPlace)).setText(place);
         this.motion = motion;
         this.url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
-                + "&current=temperature_2m,weather_code";
+                + "&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day"
+                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+                + "&timezone=auto&forecast_days=7";
+    }
+
+    /** The sky now, for the greeting; null before the first reading. */
+    Weather.Sky sky() {
+        return last == null ? null : Weather.sky(last.now.code);
     }
 
     void start() {
         running = true;
-        icon.setAnimating(motion);
+        animate(motion);
         handler.removeCallbacks(tick);
         long age = SystemClock.elapsedRealtime() - lastReadingMs;
         if (last != null && Weather.stale(SystemClock.elapsedRealtime(), lastReadingMs)) container.setVisibility(View.GONE);
@@ -65,7 +85,7 @@ final class WeatherLine {
 
     void stop() {
         running = false;
-        icon.setAnimating(false);
+        animate(false);
         handler.removeCallbacks(tick);
     }
 
@@ -75,6 +95,11 @@ final class WeatherLine {
         net.shutdownNow();
     }
 
+    private void animate(boolean on) {
+        icon.setAnimating(on);
+        for (WeatherIconView row : rowIcons) row.setAnimating(on);
+    }
+
     private void refresh() {
         handler.removeCallbacks(tick);
         if (!running) return;
@@ -82,32 +107,82 @@ final class WeatherLine {
         if (fetching) return;
         fetching = true;
         net.execute(() -> {
-            Weather.Reading r = null;
+            Weather.Forecast r = null;
             try {
                 byte[] body = Http.get(url, Collections.<String, String>emptyMap(), TIMEOUT_MS, MAX_BYTES);
-                r = Weather.parse(new String(body, StandardCharsets.UTF_8));
+                r = Weather.parseForecast(new String(body, StandardCharsets.UTF_8));
                 if (r == null) Log.w(TAG, "No temperature in the answer");
             } catch (Exception e) {
                 Log.w(TAG, "Weather fetch failed: " + e);
             }
-            Weather.Reading result = r;
+            Weather.Forecast result = r;
             handler.post(() -> onResult(result));
         });
     }
 
-    private void onResult(Weather.Reading r) {
+    private void onResult(Weather.Forecast r) {
         fetching = false;
         if (!running) return;   // Home went to the background while the request was out
         long now = SystemClock.elapsedRealtime();
         if (r != null) {
             last = r;
             lastReadingMs = now;
-            temp.setText(Weather.label(r.temperature));
-            icon.setSky(Weather.sky(r.code));
-            condition.setText(container.getResources().getString(nameOf(r.code)) + " \u00B7 " + place);
+            bind(r);
             container.setVisibility(View.VISIBLE);
         } else if (last != null && Weather.stale(now, lastReadingMs)) {
             container.setVisibility(View.GONE);
+        }
+    }
+
+    private void bind(Weather.Forecast f) {
+        temp.setText(Weather.label(f.now.temperature));
+        icon.setSky(Weather.sky(f.now.code));
+        icon.setNight(!f.day);
+        condition.setText(nameOf(f.now.code));
+        Weather.Day today = f.days.isEmpty() ? null : f.days.get(0);
+        highLow.setText(today == null ? "" : "H:" + Weather.label(today.max) + "  L:" + Weather.label(today.min));
+        List<String> parts = new ArrayList<>();
+        if (!Double.isNaN(f.feels)) parts.add("Feels " + Weather.label(f.feels));
+        if (f.humidity >= 0) parts.add("Humidity " + f.humidity + "%");
+        if (!Double.isNaN(f.wind)) parts.add("Wind " + Math.round(f.wind) + " km/h");
+        details.setText(android.text.TextUtils.join("  \u00B7  ", parts));
+        details.setVisibility(parts.isEmpty() ? View.GONE : View.VISIBLE);
+
+        double weekMin = Double.MAX_VALUE, weekMax = -Double.MAX_VALUE;
+        for (Weather.Day d : f.days) {
+            weekMin = Math.min(weekMin, d.min);
+            weekMax = Math.max(weekMax, d.max);
+        }
+        LayoutInflater inflater = LayoutInflater.from(container.getContext());
+        while (days.getChildCount() < f.days.size()) {
+            View row = inflater.inflate(R.layout.item_weather_day, days, false);
+            WeatherIconView rowIcon = row.findViewById(R.id.icon);
+            rowIcon.setFrameMs(ROW_FRAME_MS);
+            rowIcon.setAnimating(motion && running);
+            rowIcons.add(rowIcon);
+            days.addView(row);
+        }
+        LocalDate todayDate = LocalDate.now();
+        Locale locale = container.getResources().getConfiguration().getLocales().get(0);
+        for (int i = 0; i < days.getChildCount(); i++) {
+            View row = days.getChildAt(i);
+            if (i >= f.days.size()) {
+                row.setVisibility(View.GONE);
+                continue;
+            }
+            Weather.Day d = f.days.get(i);
+            row.setVisibility(View.VISIBLE);
+            ((TextView) row.findViewById(R.id.day)).setText(Weather.dayName(d.date, todayDate, locale));
+            ((WeatherIconView) row.findViewById(R.id.icon)).setSky(Weather.sky(d.code));
+            ((TextView) row.findViewById(R.id.rain)).setText(d.rainPct >= RAIN_SHOWN_PCT ? d.rainPct + "%" : "");
+            ((TextView) row.findViewById(R.id.low)).setText(Weather.label(d.min));
+            ((TextView) row.findViewById(R.id.high)).setText(Weather.label(d.max));
+            float[] bar = Weather.rangeBar(d.min, d.max, weekMin, weekMax);
+            ((RangeBarView) row.findViewById(R.id.bar)).setRange(bar[0], bar[1],
+                    Weather.tempColour(d.min), Weather.tempColour(d.max));
+            row.setContentDescription(Weather.dayName(d.date, todayDate, locale) + ", "
+                    + container.getResources().getString(nameOf(d.code)) + ", low " + Weather.label(d.min)
+                    + ", high " + Weather.label(d.max));
         }
     }
 

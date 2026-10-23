@@ -148,6 +148,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private TextView heroName;
     /** hero_text (Alchemist fork): fixed text the shelf shows instead of the focused app's name; empty: off. */
     private String heroText = "";
+    /** hero_greetings: the hero's line changes on each return to Home and when the part of the day changes. */
+    private boolean heroGreetings;
+    private boolean newGreeting = true;
+    private Greetings.Slot greetingSlot;
+    private String greetingLine;
+    private final java.util.Random greetingRandom = new java.util.Random();
     /** The greeting above the fixed hero text; null unless hero_text is set. */
     private TextView heroKicker;
     /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
@@ -441,6 +447,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
         // still follows the dock.
         heroText = cfg.heroText;
+        heroGreetings = !heroText.isEmpty() && getResources().getBoolean(R.bool.hero_greetings);
         if (!heroText.isEmpty()) setUpHeroText();
         else if (!cfg.dockTitle) hero.setVisibility(View.GONE);
         greeting = findViewById(R.id.greeting);
@@ -718,8 +725,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cfg.alchemistHeader) setUpAlchemistHeader(btnSettings);
         if (cfg.switchRow) switchRow = findViewById(R.id.switchRow);
         if (cfg.weatherLine && cfg.alchemistHeader) {
-            weatherLine = new WeatherLine(findViewById(R.id.weatherCard), findViewById(R.id.weatherIcon),
-                    findViewById(R.id.weatherTemp), findViewById(R.id.weatherCondition), getString(R.string.weather_place),
+            weatherLine = new WeatherLine(findViewById(R.id.weatherCard), getString(R.string.weather_place),
                     getString(R.string.latitude), getString(R.string.longitude), animations && !reducedMotion);
         }
 
@@ -883,6 +889,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 break;
         }
         if (openLiveTvAfterBoot()) return;
+        newGreeting = true;   // hero_greetings: a fresh line each time Home comes back
         updateGreeting();
         updateRace();
         // The network and Inputs pills keep their state while Home is in the background, and callbacks update them
@@ -2363,7 +2370,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
-        if (heroKicker != null) heroKicker.setText(greeting.getText());
+        if (heroKicker != null && heroGreetings) {
+            updateHeroGreeting(hour);
+        } else if (heroKicker != null) {
+            heroKicker.setText(greeting.getText());
+        }
+    }
+
+    /** hero_greetings: today's date above a line for the moment, chosen again on return or a new part of the day. */
+    private void updateHeroGreeting(int hour) {
+        LocalDate today = LocalDate.now();
+        heroKicker.setText(today.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+                + ", " + today.getDayOfMonth() + " "
+                + today.getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()));
+        Greetings.Slot slot = Greetings.slot(hour);
+        if (!newGreeting && slot == greetingSlot && greetingLine != null) return;
+        newGreeting = false;
+        greetingSlot = slot;
+        greetingLine = Greetings.pick(hour, today.getDayOfWeek(), weatherLine == null ? null : weatherLine.sky(),
+                greetingLine, greetingRandom);
+        heroName.setText(greetingLine);
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, greetingLine.length() > 18 ? 38f : 46f);
     }
 
     // ---- race-weekend panel (a theme's race_calendar) -----------------------------------------------

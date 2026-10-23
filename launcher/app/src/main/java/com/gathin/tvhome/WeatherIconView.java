@@ -18,18 +18,20 @@ import android.view.View;
 public final class WeatherIconView extends View {
     /** The still frame without motion: every rain drop visible and the lightning lit. */
     private static final long STILL_MS = 200;
-    private static final long FRAME_MS = 33;
+    private long frameMs = 33;
     /** The sun's eight rays, 8 to 9 units from the centre, as in Tabler's sun. */
     private static final float[] RAYS = rays();
     private static final float[] BOLT = {13, 12, 11, 16, 11, 16, 14, 16, 14, 16, 12, 20};
 
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Drawable cloud, openCloud, fogCloud;
+    private final Drawable cloud, openCloud, fogCloud, moon;
     private final TimeAnimator ticker = new TimeAnimator();
     /** Room left around the 24-unit icon for the cloud's sway, in px. */
     private final float pad;
     private final float density;
     private Weather.Sky sky = Weather.Sky.CLOUDS;
+    /** Clear skies at night show the moon instead of the sun. */
+    private boolean night;
     private boolean animating;
     private long now = STILL_MS;
     private long drawnAt;
@@ -42,13 +44,14 @@ public final class WeatherIconView extends View {
         cloud = context.getDrawable(R.drawable.ic_wx_cloud);
         openCloud = context.getDrawable(R.drawable.ic_wx_cloud_open);
         fogCloud = context.getDrawable(R.drawable.ic_wx_fog);
+        moon = context.getDrawable(R.drawable.ic_wx_moon);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(1.6f);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
         stroke.setColor(0xFFFFFFFF);
         ticker.setTimeListener((animation, total, delta) -> {
-            if (total - drawnAt < FRAME_MS) return;   // ~30 fps is plenty for a 28 dp icon
+            if (total - drawnAt < frameMs) return;   // ~30 fps is plenty for a 28 dp icon; small ones run slower
             drawnAt = total;
             now = SystemClock.uptimeMillis();
             invalidate();
@@ -59,6 +62,17 @@ public final class WeatherIconView extends View {
         if (this.sky == sky) return;
         this.sky = sky;
         invalidate();
+    }
+
+    void setNight(boolean night) {
+        if (this.night == night) return;
+        this.night = night;
+        invalidate();
+    }
+
+    /** Frames per loop step: 33 ms (~30 fps) by default; the week rows' small icons use 66 ms. */
+    void setFrameMs(long frameMs) {
+        this.frameMs = frameMs;
     }
 
     /** Runs the loop (while the view is shown); off leaves the current frame. */
@@ -82,7 +96,7 @@ public final class WeatherIconView extends View {
     private void run(boolean visible) {
         if (animating && visible) {
             if (!ticker.isStarted()) {
-                drawnAt = -FRAME_MS;
+                drawnAt = -frameMs;
                 ticker.start();
             }
         } else {
@@ -97,6 +111,7 @@ public final class WeatherIconView extends View {
         cloud.setBounds(0, 0, size, size);
         openCloud.setBounds(0, 0, size, size);
         fogCloud.setBounds(0, 0, size, size);
+        moon.setBounds(0, 0, size, size);
     }
 
     @Override
@@ -105,6 +120,11 @@ public final class WeatherIconView extends View {
         float sway = WeatherMotion.cloudDrift(now) * density;
         switch (sky) {
             case CLEAR:
+                if (night) {
+                    canvas.translate(pad, pad + sway / 2);   // the moon bobs gently
+                    moon.draw(canvas);
+                    break;
+                }
                 canvas.translate(pad, pad);
                 canvas.scale(unit, unit);
                 canvas.drawCircle(12, 12, 4, stroke);
