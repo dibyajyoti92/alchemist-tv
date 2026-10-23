@@ -366,6 +366,8 @@
     <bool name="tastemaker_sync">true</bool>
     <!-- Alchemist fork: public (publishable) Supabase key for the Tastemaker list, the same one the website ships to every visitor. -->
     <string name="tastemaker_key" translatable="false">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ4bnlmamRha3N0YXBoc2xwb2hyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3ODY2MjcsImV4cCI6MjA5OTM2MjYyN30.LNF367cxBSIfPG1USnCQP3BiQPDiywBmSHRTttzYE2Q</string>
-    <!-- Alchemist fork switch: the temperature and weather line on Home (latitude and longitude above). -->
+    <!-- Alchemist fork switch: the weather card under the clock on Home (latitude and longitude above). -->
     <bool name="weather_line">true</bool>
+    <!-- Alchemist fork: the place the weather card names after the condition, e.g. "Partly cloudy · Bengaluru". -->
+    <string name="weather_place" translatable="false">Bengaluru</string>
 </resources>

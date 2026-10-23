@@ -5,7 +5,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import java.nio.charset.StandardCharsets;
@@ -14,9 +13,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * weather_line: the current temperature and a sky icon in the Alchemist header, from Open-Meteo, refreshed every
- * 30 minutes while Home is visible. A failed fetch keeps the last reading; after 3 hours without a good one the
- * container is hidden. Readings are kept in memory only, so a fresh process fetches on its first start().
+ * weather_line: the weather card under the Alchemist header's clock (an animated sky icon, the temperature and
+ * "Partly cloudy · Bengaluru"), from Open-Meteo, refreshed every 30 minutes while Home is visible. The card stays
+ * hidden until the first good reading; a failed fetch keeps the last one, and after 3 hours without a good one the
+ * card is hidden again. Readings are kept in memory only, so a fresh process fetches on its first start().
  */
 final class WeatherLine {
     private static final String TAG = "WeatherLine";
@@ -25,8 +25,12 @@ final class WeatherLine {
     private static final int MAX_BYTES = 64 * 1024;
 
     private final View container;
-    private final ImageView icon;
+    private final WeatherIconView icon;
     private final TextView temp;
+    private final TextView condition;
+    private final String place;
+    /** Animations on and reduced motion off: the icon moves; otherwise it is a still frame. */
+    private final boolean motion;
     private final String url;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
@@ -37,16 +41,21 @@ final class WeatherLine {
     private Weather.Reading last;
     private long lastReadingMs;   // SystemClock.elapsedRealtime of the last good reading
 
-    WeatherLine(View container, ImageView icon, TextView temp, String lat, String lon) {
+    WeatherLine(View container, WeatherIconView icon, TextView temp, TextView condition, String place,
+                String lat, String lon, boolean motion) {
         this.container = container;
         this.icon = icon;
         this.temp = temp;
+        this.condition = condition;
+        this.place = place;
+        this.motion = motion;
         this.url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
                 + "&current=temperature_2m,weather_code";
     }
 
     void start() {
         running = true;
+        icon.setAnimating(motion);
         handler.removeCallbacks(tick);
         long age = SystemClock.elapsedRealtime() - lastReadingMs;
         if (last != null && Weather.stale(SystemClock.elapsedRealtime(), lastReadingMs)) container.setVisibility(View.GONE);
@@ -56,6 +65,7 @@ final class WeatherLine {
 
     void stop() {
         running = false;
+        icon.setAnimating(false);
         handler.removeCallbacks(tick);
     }
 
@@ -93,27 +103,17 @@ final class WeatherLine {
             last = r;
             lastReadingMs = now;
             temp.setText(Weather.label(r.temperature));
-            Weather.Sky sky = Weather.sky(r.code);
-            icon.setImageResource(iconOf(sky));
-            icon.setContentDescription(container.getResources().getString(nameOf(sky)));
+            icon.setSky(Weather.sky(r.code));
+            condition.setText(container.getResources().getString(nameOf(r.code)) + " \u00B7 " + place);
             container.setVisibility(View.VISIBLE);
         } else if (last != null && Weather.stale(now, lastReadingMs)) {
             container.setVisibility(View.GONE);
         }
     }
 
-    private static int iconOf(Weather.Sky sky) {
-        switch (sky) {
-            case CLEAR: return R.drawable.ic_wx_clear;
-            case FOG: return R.drawable.ic_wx_fog;
-            case RAIN: return R.drawable.ic_wx_rain;
-            case STORM: return R.drawable.ic_wx_storm;
-            default: return R.drawable.ic_wx_cloud;
-        }
-    }
-
-    private static int nameOf(Weather.Sky sky) {
-        switch (sky) {
+    private static int nameOf(int wmoCode) {
+        if (wmoCode == 2) return R.string.weather_partly_cloudy;
+        switch (Weather.sky(wmoCode)) {
             case CLEAR: return R.string.weather_clear;
             case FOG: return R.string.weather_fog;
             case RAIN: return R.string.weather_rain;

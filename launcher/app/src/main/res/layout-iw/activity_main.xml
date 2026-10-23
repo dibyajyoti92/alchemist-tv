@@ -443,6 +443,16 @@
             android:includeFontPadding="false" />
     </LinearLayout>
 
+    <!-- weather_line (Alchemist fork): the weather card, right-aligned under the header's clock (48dp from the
+         edge like the header, 8dp below the clock). An overlay, so it doesn't move the dock. -->
+    <include
+        layout="@layout/weather_card"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="60dp"
+        android:layout_marginEnd="48dp" />
+
     <!-- The single floating glass highlight that springs between tiles. -->
     <com.gathin.tvhome.GlassView
         android:id="@+id/glass"

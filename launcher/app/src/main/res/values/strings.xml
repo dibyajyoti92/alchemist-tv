@@ -152,8 +152,9 @@
     <string name="nav_search" translatable="false">Search</string>
     <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->
     <string name="switch_to" translatable="false">Switch to</string>
-    <!-- weather_line (Alchemist fork): the header weather icon's spoken condition; English only like the rest of the fork. -->
+    <!-- weather_line (Alchemist fork): the weather card's condition; English only like the rest of the fork. -->
     <string name="weather_clear" translatable="false">Clear</string>
+    <string name="weather_partly_cloudy" translatable="false">Partly cloudy</string>
     <string name="weather_clouds" translatable="false">Cloudy</string>
     <string name="weather_fog" translatable="false">Fog</string>
     <string name="weather_rain" translatable="false">Rain</string>

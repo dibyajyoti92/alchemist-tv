@@ -138,7 +138,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView grid;
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
-    /** Live temperature in the Alchemist header (config weather_line); null when it or the header is off. */
+    /** The weather card under the Alchemist header's clock (config weather_line); null when it or the header is off. */
     private WeatherLine weatherLine;
     private GlassView glass;
     private View ambient;
@@ -715,8 +715,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cfg.alchemistHeader) setUpAlchemistHeader(btnSettings);
         if (cfg.switchRow) switchRow = findViewById(R.id.switchRow);
         if (cfg.weatherLine && cfg.alchemistHeader) {
-            weatherLine = new WeatherLine(findViewById(R.id.weather), findViewById(R.id.weatherIcon),
-                    findViewById(R.id.weatherTemp), getString(R.string.latitude), getString(R.string.longitude));
+            weatherLine = new WeatherLine(findViewById(R.id.weatherCard), findViewById(R.id.weatherIcon),
+                    findViewById(R.id.weatherTemp), findViewById(R.id.weatherCondition), getString(R.string.weather_place),
+                    getString(R.string.latitude), getString(R.string.longitude), animations && !reducedMotion);
         }
 
         // Hide the glass when focus leaves the tiles.
