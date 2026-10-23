@@ -45,6 +45,15 @@ final class TastemakerSync {
         return !anyCached || lastCapped || nowMs - lastOkMs >= INTERVAL_MS;
     }
 
+    /**
+     * Sync again at the next Home only while the queue is moving: more pictures waiting, room for them, and
+     * at least one picture added this time. Deletes alone do not count, since they leave the download queue
+     * where it was; with failing downloads or low space the next sync waits the normal 6 h.
+     */
+    static boolean keepCapped(boolean roomy, boolean diffCapped, boolean madeProgress) {
+        return roomy && diffCapped && madeProgress;
+    }
+
     static boolean rebuildNeeded(long seen, long current) {
         return seen != current;
     }
@@ -93,12 +102,12 @@ final class TastemakerSync {
                 new String(Http.get(LIST_URL, headers, 15_000, 512 * 1024), StandardCharsets.UTF_8));
         TastemakerPieces.Diff diff = TastemakerPieces.diff(live, cached, MAX_DOWNLOADS, MAX_FILES);
 
-        boolean changed = false;
+        boolean added = false, deleted = false;
         if (roomy) {
             // One picture at a time: the writer peaks near 46 MB. A bad picture is skipped and retried next sync.
-            for (TastemakerPieces.Piece piece : diff.download) changed |= download(ctx, piece, folder);
+            for (TastemakerPieces.Piece piece : diff.download) added |= download(ctx, piece, folder);
         }
-        for (String id : diff.delete) changed |= new File(folder, TastemakerPieces.fileName(id)).delete();
+        for (String id : diff.delete) deleted |= new File(folder, TastemakerPieces.fileName(id)).delete();
 
         List<TastemakerPieces.Piece> present = new ArrayList<>();
         for (TastemakerPieces.Piece piece : live) {
@@ -107,9 +116,8 @@ final class TastemakerSync {
         writeCaptions(folder, TastemakerPieces.captionLines(present));
 
         SharedPreferences.Editor edit = prefs.edit().putLong(LAST_OK, now)
-                // Low on space: wait the full 6 h rather than retrying at every Home.
-                .putBoolean(CAPPED, roomy && diff.capped);
-        if (changed) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
+                .putBoolean(CAPPED, keepCapped(roomy, diff.capped, added));
+        if (added || deleted) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
         edit.apply();
     }
 

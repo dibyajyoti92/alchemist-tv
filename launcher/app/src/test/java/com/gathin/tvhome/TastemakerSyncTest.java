@@ -24,6 +24,13 @@ public class TastemakerSyncTest {
         assertTrue(TastemakerSync.due(NOW, NOW - 6 * 3600_000L, false, true));
     }
 
+    @Test public void cappedOnlyWhenProgressWasMade() {
+        assertTrue(TastemakerSync.keepCapped(true, true, true));
+        assertFalse(TastemakerSync.keepCapped(true, true, false));
+        assertFalse(TastemakerSync.keepCapped(false, true, true));
+        assertFalse(TastemakerSync.keepCapped(true, false, true));
+    }
+
     @Test public void rebuildOnlyWhenRevisionMoved() {
         assertFalse(TastemakerSync.rebuildNeeded(3, 3));
         assertTrue(TastemakerSync.rebuildNeeded(3, 4));
