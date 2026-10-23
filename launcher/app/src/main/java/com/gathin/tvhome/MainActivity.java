@@ -2649,8 +2649,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         List<View> named = new ArrayList<>();
         if (tim != null) {
             forEachListedInput(tim, (input, port, hdmi, cec, custom, state) -> {
-                if (custom == null || custom.toString().trim().isEmpty() || custom.toString().equals(port)) return;
-                String name = custom.toString();
+                // As the Inputs menu names it: a CEC device (a PlayStation, a Fire TV Stick) by its own name.
+                CharSequence given = custom != null || !cec ? custom : input.loadLabel(this);
+                if (given == null || given.toString().trim().isEmpty() || given.toString().equals(port)) return;
+                String name = given.toString();
                 String id = input.getId();
                 named.add(switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, () -> openInput(id)));
             });
