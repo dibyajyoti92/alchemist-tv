@@ -91,6 +91,67 @@ final class TastemakerSync {
     }
 
     /**
+     * "Fetch new wallpapers": a fresh Wallhaven batch now, whatever the 6 h cadence says, replacing the oldest
+     * pictures beyond the 30 / 70 caps. Runs after any sync in progress; {@code onDone} gets the number of new
+     * pictures on the main thread (0 when the fetch failed or there is no key).
+     */
+    static void fetchWallhavenNow(Context context, java.util.function.IntConsumer onDone) {
+        Context app = context.getApplicationContext();
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        WORKER.execute(() -> {
+            int added = 0;
+            try {
+                File dir = Config.dir(app);
+                if (dir != null && !app.getString(R.string.wallhaven_key).isEmpty()) {
+                    added = fetchNow(app, new File(dir, ThemeFiles.WALLPAPERS), WallpaperSources.nsfw(app));
+                }
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "wallhaven fetch failed", e);
+            }
+            int count = added;
+            main.post(() -> onDone.accept(count));
+        });
+    }
+
+    private static int fetchNow(Context ctx, File folder, boolean nsfw) throws Exception {
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("no wallpapers folder");
+        String[] before = folder.list();
+        if (before == null) throw new IOException("wallpapers folder unreadable");
+        Set<String> whBefore = Wallhaven.cachedIds(before), wnBefore = Wallhaven.cachedIds(before, Wallhaven.Kind.NSFW);
+        boolean roomy = folder.getUsableSpace() >= MIN_FREE_BYTES;
+        long now = System.currentTimeMillis();
+        SharedPreferences prefs = prefs(ctx);
+        SharedPreferences.Editor edit = prefs.edit();
+        boolean changed = false;
+        try {
+            changed |= syncWallhaven(ctx, folder, Wallhaven.Kind.SFW, whBefore,
+                    Wallhaven.fetchNowDownloads(Wallhaven.Kind.SFW, nsfw), WH_LAST_OK, roomy, now, edit);
+        } catch (Exception | OutOfMemoryError e) {
+            Log.w(TAG, "wallhaven fetch failed", e);
+        }
+        if (nsfw) {
+            try {
+                changed |= syncWallhaven(ctx, folder, Wallhaven.Kind.NSFW, wnBefore,
+                        Wallhaven.fetchNowDownloads(Wallhaven.Kind.NSFW, true), WN_LAST_OK, roomy, now, edit);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "wallhaven nsfw fetch failed", e);
+            }
+        }
+        String[] after = folder.list();
+        if (after == null) throw new IOException("wallpapers folder unreadable");
+        Set<String> whAfter = Wallhaven.cachedIds(after), wnAfter = Wallhaven.cachedIds(after, Wallhaven.Kind.NSFW);
+        List<String> fresh = new ArrayList<>(Wallhaven.captionLines(whAfter));
+        fresh.addAll(Wallhaven.captionLines(wnAfter, Wallhaven.Kind.NSFW));
+        writeCaptions(folder, fresh, new HashSet<>(Arrays.asList(after)));
+        if (changed) edit.putLong(REVISION, prefs.getLong(REVISION, 0) + 1);
+        edit.apply();
+        int added = 0;
+        for (String id : whAfter) if (!whBefore.contains(id)) added++;
+        for (String id : wnAfter) if (!wnBefore.contains(id)) added++;
+        return added;
+    }
+
+    /**
      * NSFW mode switched off: delete every NSFW picture. Runs on the sync's own worker, so a sync that is still
      * downloading NSFW pictures finishes first and its files go too.
      */

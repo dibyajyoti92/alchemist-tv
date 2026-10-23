@@ -155,6 +155,13 @@
     <string name="source_tastemaker" translatable="false">Tastemaker</string>
     <string name="source_wallhaven" translatable="false">Wallhaven</string>
     <string name="source_both" translatable="false">Both</string>
+    <string name="source_fetch_new" translatable="false">Fetch new wallpapers</string>
+    <string name="source_fetching" translatable="false">Fetching new wallpapers…</string>
+    <plurals name="source_fetched" translatable="false">
+        <item quantity="one">%d new wallpaper</item>
+        <item quantity="other">%d new wallpapers</item>
+    </plurals>
+    <string name="source_fetch_failed" translatable="false">No new wallpapers right now</string>
     <string name="source_nsfw_off" translatable="false">NSFW: off</string>
     <string name="source_nsfw_on" translatable="false">NSFW: on</string>
     <string name="nsfw_pin_title" translatable="false">Enter PIN</string>

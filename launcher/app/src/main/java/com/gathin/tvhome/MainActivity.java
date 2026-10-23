@@ -3157,6 +3157,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             check.setVisibility(source.equals(current) ? View.VISIBLE : View.INVISIBLE);
             if (source.equals(current)) focus = row;
         }
+        // A fresh Wallhaven batch now, for cycling through more of Wallhaven than the rolling set holds.
+        if (!getString(R.string.wallhaven_key).isEmpty()
+                && WallpaperSources.wantsWallhaven(WallpaperSources.effective(this))) {
+            addSettingsMenuRow(rows, popup, R.string.source_fetch_new, () -> {
+                Toast.makeText(this, R.string.source_fetching, Toast.LENGTH_SHORT).show();
+                TastemakerSync.fetchWallhavenNow(this, added -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(this, added > 0
+                            ? getResources().getQuantityString(R.plurals.source_fetched, added, added)
+                            : getString(R.string.source_fetch_failed), Toast.LENGTH_SHORT).show();
+                    if (added > 0) wallpaperPlayer.next();
+                });
+            });
+        }
         // NSFW Wallhaven pictures: off without a PIN; on needs the PIN from local.properties (nsfw.pin).
         if (!getString(R.string.nsfw_pin).isEmpty()) {
             boolean nsfw = WallpaperSources.nsfw(this);

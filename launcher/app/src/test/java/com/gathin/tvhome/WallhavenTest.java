@@ -158,4 +158,12 @@ public class WallhavenTest {
         assertEquals(java.util.Arrays.asList("wn-ab12cd.jpg", "wn-zz99zz.jpg.part"), Wallhaven.nsfwFiles(names));
         assertTrue(Wallhaven.nsfwFiles(null).isEmpty());
     }
+
+    @Test
+    public void fetchNowIsADoubleBatch() {
+        assertEquals(20, Wallhaven.fetchNowDownloads(Wallhaven.Kind.SFW, false));
+        assertEquals(6, Wallhaven.fetchNowDownloads(Wallhaven.Kind.SFW, true));
+        assertEquals(14, Wallhaven.fetchNowDownloads(Wallhaven.Kind.NSFW, true));
+        assertEquals(0, Wallhaven.fetchNowDownloads(Wallhaven.Kind.NSFW, false));
+    }
 }

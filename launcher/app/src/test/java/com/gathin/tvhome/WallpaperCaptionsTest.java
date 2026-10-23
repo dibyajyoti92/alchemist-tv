@@ -68,4 +68,12 @@ public class WallpaperCaptionsTest {
         assertEquals("from wallhaven", WallpaperCaptions.parse(WallpaperCaptions.merge(existing, fresh, present))
                 .get("wh-new01.jpg"));
     }
+
+    @Test
+    public void deletedNsfwPicturesLoseTheirCaptions() {
+        java.util.List<String> merged = WallpaperCaptions.merge(
+                java.util.Arrays.asList("wn-ab12cd.jpg\tfrom wallhaven", "dusk.jpg\tDusk"),
+                java.util.Collections.<String>emptyList(), new java.util.HashSet<>(java.util.Arrays.asList("dusk.jpg")));
+        assertEquals(java.util.Arrays.asList("dusk.jpg\tDusk"), merged);
+    }
 }

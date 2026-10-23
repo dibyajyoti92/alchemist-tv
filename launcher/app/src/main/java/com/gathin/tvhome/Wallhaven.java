@@ -55,6 +55,11 @@ final class Wallhaven {
         }
     }
 
+    /** "Fetch new wallpapers": a batch twice the usual, 20 SFW with NSFW off; 6 SFW and 14 NSFW with it on. */
+    static int fetchNowDownloads(Kind kind, boolean nsfw) {
+        return 2 * downloads(kind, nsfw);
+    }
+
     /** New pictures per sync: 10 SFW with NSFW off; 3 SFW and 7 NSFW with it on. */
     static int downloads(Kind kind, boolean nsfw) {
         if (!nsfw) return kind == Kind.SFW ? MAX_DOWNLOADS : 0;

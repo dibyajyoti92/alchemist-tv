@@ -59,7 +59,8 @@ final class WallpaperCaptions {
         for (String line : existing) {
             int tab = line.indexOf('\t');
             String file = tab < 0 ? "" : line.substring(0, tab);
-            boolean synced = line.startsWith("tm-") || line.startsWith(Wallhaven.PREFIX);
+            boolean synced = line.startsWith("tm-") || line.startsWith(Wallhaven.PREFIX)
+                    || line.startsWith(Wallhaven.Kind.NSFW.prefix);
             if (!synced || (present.contains(file) && !replaced.contains(file))) all.add(line);
         }
         all.addAll(fresh);
