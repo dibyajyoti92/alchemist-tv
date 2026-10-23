@@ -195,6 +195,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final boolean animations;
     private final boolean advancedEffects;
     private final boolean showLibrary;
+    /** switch_row (Alchemist fork): Home holds only the dock apps; the rest are in the App library. */
+    private final boolean dockOnly;
     /** Packages with a leanback entry at the last reload(): their tiles launch with the leanback category. */
     private Set<String> leanbackPackages = new HashSet<>();
     private final boolean showHomeSettings;
@@ -221,7 +223,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.animations = cfg.animations;
         this.advancedEffects = cfg.animations && cfg.advancedEffects;
         this.showHomeSettings = cfg.showHomeSettingsShortcut;
-        this.showLibrary = cfg.appLibrary;
+        this.dockOnly = cfg.switchRow;
+        // Dock-only Home has no grid to end in a library row: the header's "apps" opens the library.
+        this.showLibrary = cfg.appLibrary && !dockOnly;
         this.reducedMotion = cfg.reducedMotion;
         this.focusOvershoot = cfg.focusOvershoot;
         this.rowsBelowDock = cfg.rowsBelowDock;
@@ -307,15 +311,27 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (ca != cb) return ca ? -1 : 1;
             return a.label.compareToIgnoreCase(b.label);
         });
+        if (dockOnly) {
+            Map<String, Entry> byKey = new HashMap<>();
+            List<String> keys = new ArrayList<>();
+            for (Entry e : fresh) {
+                String k = e.component.flattenToShortString();
+                byKey.put(k, e);
+                keys.add(k);
+            }
+            fresh.clear();
+            for (String k : DockSlots.dockOnly(keys, favourites)) fresh.add(byKey.get(k));
+        }
         // Retain the optional Default-home tile until dependent tile-ordering work is merged.
-        if (showHomeSettings
+        if (showHomeSettings && !dockOnly
                 && pm.resolveActivity(new Intent(Settings.ACTION_HOME_SETTINGS), 0) != null) {
             fresh.add(new Entry(Entry.HOME_SETTINGS, ctx.getString(R.string.home_settings),
                     new ComponentName(ctx, HomeSettingsActivity.class), null,
                     ctx.getDrawable(R.drawable.ic_home_settings), null, 0));
         }
         docked = 0;
-        while (docked < fresh.size() && isDocked(fresh.get(docked))) docked++;
+        // Dock-only: every tile is a dock app, whatever an older saved order says.
+        while (docked < fresh.size() && (dockOnly || isDocked(fresh.get(docked)))) docked++;
         emptySlots = dockRow && !reordering ? DockSlots.empty(docked, dockSize, fresh.size(), fillDock) : 0;
         for (int i = 0; i < emptySlots; i++) {
             fresh.add(docked + i, new Entry(Entry.EMPTY, "", new ComponentName(ctx, "empty-dock-slot-" + i),

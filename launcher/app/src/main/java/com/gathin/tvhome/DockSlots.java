@@ -45,6 +45,23 @@ final class DockSlots {
         return n;
     }
 
+    /**
+     * switch_row (Alchemist fork): Home holds only the dock. The first key ("package/activity") of each package in
+     * {@code dockPackages}, in that order; a package with no key (not installed) is skipped, leaving no gap.
+     */
+    static List<String> dockOnly(List<String> keys, List<String> dockPackages) {
+        List<String> out = new ArrayList<>();
+        for (String pkg : dockPackages) {
+            for (String k : keys) {
+                if (k.startsWith(pkg + "/")) {
+                    out.add(k);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     /** A position focus can land on: an empty slot sends it to the last dock app. */
     static int focusable(int position, int docked, int empty) {
         return empty > 0 && position >= docked && position < docked + empty ? docked - 1 : position;

@@ -143,6 +143,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private GlassView glass;
     private View ambient;
     private TextView heroName;
+    /** hero_text (Alchemist fork): fixed text the shelf shows instead of the focused app's name; empty: off. */
+    private String heroText = "";
+    /** The greeting above the fixed hero text; null unless hero_text is set. */
+    private TextView heroKicker;
+    /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
+    private String heroLabel;
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
     private View hero;
     private TextView heroMeta;
@@ -427,7 +433,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cinematic) setUpCinematicShelf(cfg.cinematicScrim);
         // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
         // still follows the dock.
-        if (!cfg.dockTitle) hero.setVisibility(View.GONE);
+        heroText = cfg.heroText;
+        if (!heroText.isEmpty()) setUpHeroText();
+        else if (!cfg.dockTitle) hero.setVisibility(View.GONE);
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         greetingColor = greeting.getCurrentTextColor();
@@ -536,6 +544,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
         // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
         int rowsBelowDock = cfg.rowsBelowDock;
+        // switch_row (the fork's mockup): the dock band 36dp from the screen's sides instead of about 57dp, and
+        // 12dp more room under it, which ends the band at 463dp of 540 and leaves the bottom for the switch row.
+        int bottomRoom = (int) ((AppAdapter.BOTTOM_ROOM_DP + (cfg.switchRow ? 12 : 0)) * density);
+        if (cfg.switchRow) {
+            ViewGroup.MarginLayoutParams wl = (ViewGroup.MarginLayoutParams) ((View) grid.getParent()).getLayoutParams();
+            wl.setMarginStart((int) (-22 * density));
+            wl.setMarginEnd((int) (-22 * density));
+        }
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int h = b - t;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
@@ -547,7 +563,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Keep the hero below the header when the library is enabled on a short screen,
             // even when the theme requests an extra visible row below the dock.
             int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (AppAdapter.BOTTOM_ROOM_DP * density));
+            int want = Math.max(shelfClearance, h - dockRow - gridRows - bottomRoom);
             // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
             // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
             if (MainActivity.this.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (AppAdapter.TITLE_ROOM_DP * density));
@@ -1600,8 +1616,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void showHero(int position, float dockTopInRoot) {
         String label = adapter.labelAt(position);
         int color = adapter.ambientColorAt(position);
-        float y = dockTopInRoot - 14 * density - 26 * density - hero.getHeight();
-        boolean changed = !label.contentEquals(heroName.getText());
+        // The fixed hero text sits right on the band, as in the fork's mockup; a name keeps its 26dp gap.
+        float y = dockTopInRoot - 14 * density - (heroText.isEmpty() ? 26 : 4) * density - hero.getHeight();
+        boolean changed = !label.equals(heroLabel);
         if (cinematic && heroArtAlpha > 0f) showHeroArt(position);
 
         if (!animations || reducedMotion) {
@@ -1635,13 +1652,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             heroShown = true;
         } else if (changed) {
-            if (advancedEffects) hero.animate().cancel();
-            hero.animate().alpha(0f).translationX(-12 * density).setDuration(120).withEndAction(() -> {
+            if (!heroText.isEmpty()) {
+                // Fixed text: nothing to swap, so the shelf stays put while the glow follows the tile.
                 fillHero(position, label);
                 hero.setY(y);
-                hero.setTranslationX(12 * density);
-                hero.animate().alpha(1f).translationX(0f).setDuration(200).start();
-            }).start();
+            } else {
+                if (advancedEffects) hero.animate().cancel();
+                hero.animate().alpha(0f).translationX(-12 * density).setDuration(120).withEndAction(() -> {
+                    fillHero(position, label);
+                    hero.setY(y);
+                    hero.setTranslationX(12 * density);
+                    hero.animate().alpha(1f).translationX(0f).setDuration(200).start();
+                }).start();
+            }
             if (ambientGlow && advancedEffects) {
                 transitionAmbient(color);
             } else if (ambientGlow && color != ambientColor) {
@@ -1657,10 +1680,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The shelf's text for this dock app: its name and, on the cinematic shelf, "Last opened" and the dots. */
     private void fillHero(int position, String label) {
-        heroName.setText(label);
+        heroLabel = label;
+        if (heroText.isEmpty()) heroName.setText(label);
         if (!cinematic) return;
         updateHeroMeta(position);
         updateHeroDots(position);
+    }
+
+    /** hero_text: the fixed line (46sp, the mockup's 92px) with the greeting above it, 48dp in like the header. */
+    private void setUpHeroText() {
+        heroName.setText(heroText);
+        heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f);
+        heroName.setLetterSpacing(-0.005f);
+        heroKicker = findViewById(R.id.heroKicker);
+        heroKicker.setVisibility(View.VISIBLE);
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) hero.getLayoutParams();
+        lp.setMarginStart((int) (48 * density));
+        lp.setMarginEnd((int) (48 * density));   // layout-iw anchors the shelf on the right
+        hero.setLayoutParams(lp);
     }
 
     // ---- cinematic shelf -------------------------------------------------------------------------
@@ -2312,6 +2349,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
+        if (heroKicker != null) heroKicker.setText(greeting.getText());
     }
 
     // ---- race-weekend panel (a theme's race_calendar) -----------------------------------------------

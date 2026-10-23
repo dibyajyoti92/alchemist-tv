@@ -86,4 +86,22 @@ public class DockSlotsTest {
         assertEquals(4, DockSlots.focusable(4, 3, 1));
         assertEquals(3, DockSlots.focusable(3, 4, 0));
     }
+
+    private static final String YOUTUBE = "com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.ShellActivity",
+            NETFLIX = "com.netflix.ninja/.MainActivity", HOTSTAR = "in.startv.hotstar/.ui.splash.SplashActivity",
+            PRIME = "com.amazon.amazonvideo.livingroom/com.amazon.ignition.IgnitionActivity",
+            LOCALSEND = "org.localsend.localsend_app/.MainActivity";
+    private static final List<String> DOCK = Arrays.asList("com.google.android.youtube.tv", "com.netflix.ninja",
+            "in.startv.hotstar", "com.amazon.amazonvideo.livingroom", "com.spotify.tv.android");
+
+    @Test public void dockOnlyKeepsDockOrder() {
+        List<String> keys = Arrays.asList(NETFLIX, YOUTUBE, PRIME, HOTSTAR, LOCALSEND);
+        assertEquals(Arrays.asList(YOUTUBE, NETFLIX, HOTSTAR, PRIME), DockSlots.dockOnly(keys, DOCK));
+    }
+
+    @Test public void dockOnlySkipsUninstalled() {
+        // Spotify is in the dock but not installed: no tile and no gap for it; Hotstar missing too closes up.
+        List<String> keys = Arrays.asList(LOCALSEND, PRIME, YOUTUBE);
+        assertEquals(Arrays.asList(YOUTUBE, PRIME), DockSlots.dockOnly(keys, DOCK));
+    }
 }
