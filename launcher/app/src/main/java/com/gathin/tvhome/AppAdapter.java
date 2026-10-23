@@ -194,6 +194,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final Set<String> libraryPreload;
     private final boolean animations;
     private final boolean advancedEffects;
+    /** dark_banners: light app banners drawn as dark cards (DarkBanner). */
+    private final boolean darkBanners;
     private final boolean showLibrary;
     /** switch_row (Alchemist fork): Home holds only the dock apps; the rest are in the App library. */
     private final boolean dockOnly;
@@ -224,6 +226,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.libraryPreload = new HashSet<>(cfg.libraryApps);
         this.animations = cfg.animations;
         this.advancedEffects = cfg.animations && cfg.advancedEffects;
+        this.darkBanners = ctx.getResources().getBoolean(R.bool.dark_banners);
         this.ringFocus = cfg.alchemistHeader;
         this.showHomeSettings = cfg.showHomeSettingsShortcut;
         this.dockOnly = cfg.switchRow;
@@ -289,7 +292,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm)), pkg);
             if (!seen.add(pkg + '\n' + label)) continue;
             Drawable banner = bundledBanner(appBanners.get(pkg));
-            if (banner == null) banner = loadBanner(pm, ri);
+            if (banner == null) {
+                banner = loadBanner(pm, ri);
+                if (banner != null && darkBanners) banner = DarkBanner.apply(ctx.getResources(), banner);
+            }
             // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
             // banner skips loading and decoding it.
             Drawable icon = banner == null ? ri.loadIcon(pm) : null;

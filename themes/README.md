@@ -123,6 +123,7 @@ A new key needs one there in the same pull request.
 | `wallpaper_source` | string | config.xml only (Alchemist fork): which synced feed the wallpaper rotation plays: `tastemaker`, `wallhaven` (random 4K general, safe-for-work pictures, a rolling 30, with `wallhaven.key` in the git-ignored `launcher/local.properties`) or `both` (the default). Hold OK on the header's refresh button to pick another on the TV; that choice wins. Without a key, `wallhaven` and `both` play Tastemaker |
 | `tastemaker_key` | string | config.xml only (Alchemist fork): public Supabase publishable key for the Tastemaker wallpaper list |
 | `weather_line` | bool | config.xml only (Alchemist fork): the weather card under the clock on Home, for `latitude` and `longitude` |
+| `dark_banners` | bool | config.xml only (Alchemist fork): light app banners (Netflix, YouTube) drawn as dark cards with their logos kept; dark or colourful banners unchanged |
 | `weather_place` | string | config.xml only (Alchemist fork): the place the weather card names after the condition, e.g. `Bengaluru` |
 
 ## Wallpapers

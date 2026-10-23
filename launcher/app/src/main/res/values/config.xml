@@ -374,4 +374,7 @@
     <bool name="weather_line">true</bool>
     <!-- Alchemist fork: the place the weather card names after the condition, e.g. "Partly cloudy · Bengaluru". -->
     <string name="weather_place" translatable="false">Bengaluru</string>
+    <!-- Alchemist fork: light app banners (Netflix, YouTube) redrawn as dark cards, logos kept; banners that are
+         already dark or colourful stay as they are. -->
+    <bool name="dark_banners">true</bool>
 </resources>
