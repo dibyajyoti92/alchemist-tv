@@ -166,4 +166,25 @@ public class WallhavenTest {
         assertEquals(14, Wallhaven.fetchNowDownloads(Wallhaven.Kind.NSFW, true));
         assertEquals(0, Wallhaven.fetchNowDownloads(Wallhaven.Kind.NSFW, false));
     }
+
+    @Test
+    public void toplistAndFavouritePages() {
+        String top = Wallhaven.Kind.SFW.searchUrl(Wallhaven.TOPLIST, 7);
+        assertTrue(top.contains("sorting=toplist&topRange=1y&page=7"));
+        assertTrue(top.contains("purity=100") && top.contains("resolutions=3840x2160") && top.contains("ratios=16x9"));
+        assertTrue(Wallhaven.Kind.NSFW.searchUrl(Wallhaven.FAVORITES, 0).endsWith("sorting=favorites&page=1"));
+        assertEquals(95, Wallhaven.lastPage("{\"data\":[],\"meta\":{\"last_page\":95}}"));
+        assertEquals(1, Wallhaven.lastPage("{"));
+    }
+
+    @Test
+    public void seenPicturesGoFirst() {
+        java.util.Map<String, Long> modified = new java.util.HashMap<>();
+        modified.put("wh-old1.jpg", 1L);
+        modified.put("wh-old2.jpg", 2L);
+        modified.put("wh-new1.jpg", 9L);
+        java.util.Set<String> seen = new java.util.HashSet<>(java.util.Arrays.asList("wh-new1.jpg"));
+        assertEquals(java.util.Arrays.asList("wh-new1.jpg"), Wallhaven.evict(modified, seen, 2));
+        assertEquals(java.util.Arrays.asList("wh-new1.jpg", "wh-old1.jpg"), Wallhaven.evict(modified, seen, 1));
+    }
 }

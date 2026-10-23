@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- weather_line (Alchemist fork): the iOS-style weather card under the header's clock, hidden until the first
-     good reading. Now (place, temperature, condition, details) over the week, today first. An overlay in
+     good reading. Compact (place, temperature, condition, high and low); OK or a long press opens weatherMore
+     (details and the week, today first) and Back or leaving the card closes it. An overlay in
      activity_main, so it does not push the dock down. Filled in by WeatherLine. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/weatherCard"
     android:layout_width="252dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@drawable/weather_card_bg"
+    android:background="@drawable/weather_card_selector"
+    android:focusable="true"
+    android:clickable="true"
+    android:longClickable="true"
     android:paddingStart="14dp"
     android:paddingEnd="14dp"
     android:paddingTop="11dp"
@@ -80,6 +84,13 @@
         </LinearLayout>
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/weatherMore"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
     <TextView
         android:id="@+id/weatherDetails"
         android:layout_width="match_parent"
@@ -104,4 +115,5 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
+    </LinearLayout>
 </LinearLayout>

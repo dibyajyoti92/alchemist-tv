@@ -39,6 +39,9 @@ final class WeatherLine {
     private final WeatherIconView icon;
     private final TextView temp, condition, highLow, details;
     private final ViewGroup days;
+    /** The expanded part: details and the week. */
+    private final View more;
+    private boolean expanded;
     private final List<WeatherIconView> rowIcons = new ArrayList<>();
     /** Animations on and reduced motion off: the icon moves; otherwise it is a still frame. */
     private final boolean motion;
@@ -60,12 +63,29 @@ final class WeatherLine {
         this.highLow = card.findViewById(R.id.weatherHighLow);
         this.details = card.findViewById(R.id.weatherDetails);
         this.days = card.findViewById(R.id.weatherDays);
+        this.more = card.findViewById(R.id.weatherMore);
         ((TextView) card.findViewById(R.id.weatherPlace)).setText(place);
         this.motion = motion;
         this.url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
                 + "&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
                 + "&timezone=auto&forecast_days=7";
+    }
+
+    boolean expanded() {
+        return expanded;
+    }
+
+    /** Opens or closes the details and the week under the compact card. */
+    void setExpanded(boolean on) {
+        if (expanded == on) return;
+        expanded = on;
+        more.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            more.setAlpha(0f);
+            more.animate().alpha(1f).setDuration(motion ? 180 : 0).start();
+        }
+        for (WeatherIconView row : rowIcons) row.setAnimating(on && motion && running);
     }
 
     /** The sky now, for the greeting; null before the first reading. */
@@ -97,7 +117,7 @@ final class WeatherLine {
 
     private void animate(boolean on) {
         icon.setAnimating(on);
-        for (WeatherIconView row : rowIcons) row.setAnimating(on);
+        for (WeatherIconView row : rowIcons) row.setAnimating(on && expanded);   // hidden rows stay still
     }
 
     private void refresh() {
@@ -158,7 +178,7 @@ final class WeatherLine {
             View row = inflater.inflate(R.layout.item_weather_day, days, false);
             WeatherIconView rowIcon = row.findViewById(R.id.icon);
             rowIcon.setFrameMs(ROW_FRAME_MS);
-            rowIcon.setAnimating(motion && running);
+            rowIcon.setAnimating(motion && running && expanded);
             rowIcons.add(rowIcon);
             days.addView(row);
         }

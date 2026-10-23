@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- weather_line: the weather card in focus, lifted like a focused pill: a brighter fill and a lavender ring. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#26FFFFFF" />
+    <stroke android:width="1.5dp" android:color="#B3E8E0FF" />
+    <corners android:radius="12dp" />
+</shape>

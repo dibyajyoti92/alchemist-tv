@@ -729,6 +729,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     getString(R.string.latitude), getString(R.string.longitude), animations && !reducedMotion);
         }
 
+        if (weatherLine != null) setUpWeatherCard(findViewById(R.id.weatherCard));
+
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
             boolean onTile = newF != null && newF.getId() == R.id.card;
@@ -1702,6 +1704,41 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!cinematic) return;
         updateHeroMeta(position);
         updateHeroDots(position);
+    }
+
+    /**
+     * weather_line: the card is reached with Down from the bar's right end. OK or a long press opens the week;
+     * Back or leaving the card closes it; Up returns to the bar, Down goes to the dock.
+     */
+    private void setUpWeatherCard(View card) {
+        card.setOnClickListener(v -> weatherLine.setExpanded(!weatherLine.expanded()));
+        card.setOnLongClickListener(v -> {
+            weatherLine.setExpanded(!weatherLine.expanded());
+            return true;
+        });
+        card.setOnFocusChangeListener((v, focused) -> {
+            if (!focused) weatherLine.setExpanded(false);
+        });
+        card.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_BACK:
+                    if (!weatherLine.expanded()) return false;
+                    weatherLine.setExpanded(false);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    navSettings.requestFocus();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    focusTile(lastFocused % COLUMNS);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    return true;
+                default:
+                    return false;
+            }
+        });
     }
 
     /** hero_text: the fixed line (46sp, the mockup's 92px) with the greeting above it, 48dp in like the header. */
@@ -3149,7 +3186,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View.OnKeyListener navKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusTile(lastFocused % COLUMNS);
+                // From the right end of the bar, Down lands on the weather card (under the clock) when it shows.
+                View card = findViewById(R.id.weatherCard);
+                if ((v.getId() == R.id.navSettings || v.getId() == R.id.navRefresh) && card != null && card.isShown()) {
+                    card.requestFocus();
+                } else {
+                    focusTile(lastFocused % COLUMNS);
+                }
                 return true;
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;

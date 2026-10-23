@@ -50,14 +50,46 @@ final class Wallhaven {
         }
 
         String searchUrl() {
+            return searchUrl(RANDOM, 1);
+        }
+
+        /** {@link #TOPLIST} (the year's most favourited), {@link #FAVORITES} (all time) or {@link #RANDOM}. */
+        String searchUrl(String sorting, int page) {
             return "https://wallhaven.cc/api/v1/search?categories=100&purity=" + purityParam
-                    + "&resolutions=3840x2160&ratios=16x9&sorting=random";
+                    + "&resolutions=3840x2160&ratios=16x9&sorting=" + sorting + "&page=" + Math.max(1, page);
         }
     }
 
     /** "Fetch new wallpapers": a batch twice the usual, 20 SFW with NSFW off; 6 SFW and 14 NSFW with it on. */
     static int fetchNowDownloads(Kind kind, boolean nsfw) {
         return 2 * downloads(kind, nsfw);
+    }
+
+    static final String TOPLIST = "toplist&topRange=1y", FAVORITES = "favorites", RANDOM = "random";
+
+    /** meta.last_page of a search answer, at least 1. */
+    static int lastPage(String json) {
+        try {
+            JSONObject meta = new JSONObject(json).optJSONObject("meta");
+            return meta == null ? 1 : Math.max(1, meta.optInt("last_page", 1));
+        } catch (JSONException e) {
+            return 1;
+        }
+    }
+
+    /**
+     * Which files go when a kind is over its cap: pictures already seen first (oldest first), then unseen ones
+     * by age, so a fresh batch never pushes out pictures not yet shown while seen ones remain.
+     */
+    static List<String> evict(Map<String, Long> modified, Set<String> seen, int keep) {
+        List<String> names = new ArrayList<>(modified.keySet());
+        Collections.sort(names, (a, b) -> {
+            boolean sa = seen.contains(a), sb = seen.contains(b);
+            if (sa != sb) return sa ? -1 : 1;
+            int byTime = Long.compare(modified.get(a), modified.get(b));
+            return byTime != 0 ? byTime : a.compareTo(b);
+        });
+        return names.subList(0, Math.max(0, names.size() - keep));
     }
 
     /** New pictures per sync: 10 SFW with NSFW off; 3 SFW and 7 NSFW with it on. */

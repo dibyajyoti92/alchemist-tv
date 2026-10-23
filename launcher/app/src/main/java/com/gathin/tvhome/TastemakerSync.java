@@ -42,6 +42,7 @@ final class TastemakerSync {
     private static final String WH_LAST_OK = "wh_last_ok", WN_LAST_OK = "wn_last_ok";
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private static final java.util.Random PAGES = new java.util.Random();
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
 
     /** A sync is due with nothing cached, right after a capped one, or 6 h after the last good one. */
@@ -237,6 +238,10 @@ final class TastemakerSync {
         headers.put("Authorization", "Bearer " + key);
         List<TastemakerPieces.Piece> live = TastemakerPieces.parse(
                 new String(Http.get(LIST_URL, headers, 15_000, 512 * 1024), StandardCharsets.UTF_8));
+        // Pieces banned by two skips are left out: never downloaded again, and a cached one is deleted below.
+        Set<String> banned = WallpaperMemory.banned(ctx);
+        live = new ArrayList<>(live);
+        live.removeIf(piece -> banned.contains(TastemakerPieces.fileName(piece.id)));
         TastemakerPieces.Diff diff = TastemakerPieces.diff(live, cached, MAX_DOWNLOADS, MAX_FILES);
 
         boolean added = false, deleted = false;
@@ -265,14 +270,42 @@ final class TastemakerSync {
             String lastOkKey, boolean roomy, long now, SharedPreferences.Editor edit) throws Exception {
         Map<String, String> headers = new HashMap<>();
         headers.put("X-API-Key", ctx.getString(R.string.wallhaven_key));
-        List<Wallhaven.Wall> found = Wallhaven.parse(
-                new String(Http.get(kind.searchUrl(), headers, 15_000, 512 * 1024), StandardCharsets.UTF_8), kind);
+        // Only pictures never had: not cached, never fetched before, never banned.
+        Set<String> known = new HashSet<>(cached);
+        known.addAll(WallpaperMemory.fetched(ctx));
+        for (String name : WallpaperMemory.banned(ctx)) {
+            String id = WallpaperMemory.wallhavenId(name);
+            if (id != null) known.add(id);
+        }
+        // The year's toplist first, from a random page; once it has nothing new, all-time favourites.
+        SharedPreferences prefs = prefs(ctx);
+        List<Wallhaven.Wall> picks = new ArrayList<>();
+        for (String sorting : new String[]{Wallhaven.TOPLIST, Wallhaven.FAVORITES}) {
+            String pagesKey = "wh_pages_" + kind.name() + (Wallhaven.TOPLIST.equals(sorting) ? "_top" : "_fav");
+            int pages = prefs.getInt(pagesKey, 1);
+            for (int attempt = 0; attempt < 3 && picks.size() < max; attempt++) {
+                String body = new String(Http.get(kind.searchUrl(sorting, 1 + PAGES.nextInt(pages)), headers,
+                        15_000, 512 * 1024), StandardCharsets.UTF_8);
+                pages = Wallhaven.lastPage(body);
+                edit.putInt(pagesKey, pages);
+                for (Wallhaven.Wall wall : Wallhaven.toDownload(Wallhaven.parse(body, kind), known, max - picks.size())) {
+                    picks.add(wall);
+                    known.add(wall.id);
+                }
+            }
+            if (picks.size() >= max) break;
+        }
         boolean added = false, deleted = false;
+        List<String> fetchedNow = new ArrayList<>();
         if (roomy) {
-            for (Wallhaven.Wall wall : Wallhaven.toDownload(found, cached, max)) {
-                added |= download(ctx, wall.url, new File(folder, Wallhaven.fileName(kind, wall.id)));
+            for (Wallhaven.Wall wall : picks) {
+                if (download(ctx, wall.url, new File(folder, Wallhaven.fileName(kind, wall.id)))) {
+                    added = true;
+                    fetchedNow.add(wall.id);
+                }
             }
         }
+        WallpaperMemory.addFetched(ctx, fetchedNow);
         String[] names = folder.list();
         if (names == null) throw new IOException("wallpapers folder unreadable");
         Map<String, Long> modified = new HashMap<>();
@@ -280,7 +313,9 @@ final class TastemakerSync {
             String name = Wallhaven.fileName(kind, id);
             modified.put(name, new File(folder, name).lastModified());
         }
-        for (String name : Wallhaven.oldest(modified, kind.maxFiles)) deleted |= new File(folder, name).delete();
+        for (String name : Wallhaven.evict(modified, WallpaperMemory.seen(ctx), kind.maxFiles)) {
+            deleted |= new File(folder, name).delete();
+        }
         edit.putLong(lastOkKey, now);
         return added || deleted;
     }

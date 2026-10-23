@@ -43,6 +43,11 @@ final class WallpaperPlayer {
     private final File folder;
     private final Context context;
     private final boolean captionsOn;
+    /** WallpaperMemory: pictures played this round, and when the one on screen appeared (for skips). */
+    private final java.util.Set<String> seen;
+    private long shownAt = -1;
+    /** The last automatic Wallhaven top-up, so fast cycling asks at most once a minute. */
+    private static long lastTopUp;
     /** The theme's wallpaper.jpg, a stand-in while the chosen feed has nothing cached. */
     private final File single;
     private final List<File> files;
@@ -81,7 +86,9 @@ final class WallpaperPlayer {
         File dir = Config.dir(context) == null ? null : new File(Config.dir(context), ThemeFiles.WALLPAPERS);
         folder = dir != null && sameNames(all, WallpaperRotation.images(dir)) ? dir : null;
         captionsOn = config.wallpaperCaptions && config.wallpaperEnabled;
+        seen = WallpaperMemory.seen(context);
         files = WallpaperSources.filter(all, single, WallpaperSources.effective(context), WallpaperSources.nsfw(context));
+        dropBanned();
         interval = config.wallpaperRotationMinutes * 60_000L;
         bitmapConfig = config.wallpaperTrueColor ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
         // The dim is painted into the picture (decode), so no full-screen shade layer is drawn on every frame.
@@ -180,7 +187,7 @@ final class WallpaperPlayer {
         File selected = WallpaperRotation.find(playable, previous);
         long changed = preferences.getLong("changed", 0);
         if (selected == null || WallpaperRotation.due(changed, System.currentTimeMillis(), interval)) {
-            selected = WallpaperRotation.pick(playable, previous, order, random);
+            selected = pickFresh(playable, previous);
         }
         if (selected == null || selected.getName().equals(displayed)) return;
         load(selected, !selected.getName().equals(previous) || changed == 0);
@@ -192,9 +199,54 @@ final class WallpaperPlayer {
      */
     void next() {
         if (!active || closed || loading) return;
+        // Pressed within a minute of the picture appearing: a skip; the second skip of a picture bans it.
+        if (!displayed.isEmpty() && shownAt >= 0
+                && WallpaperMemory.isSkip(android.os.SystemClock.elapsedRealtime() - shownAt)
+                && WallpaperMemory.recordSkip(context, displayed)) {
+            ban(displayed);
+        }
         rescan();
-        File selected = WallpaperRotation.pick(playable(), displayed, order, random);
+        File selected = pickFresh(playable(), displayed);
         if (selected != null && !selected.getName().equals(displayed)) load(selected, true);
+        topUp();
+    }
+
+    /** Shuffle plays every picture once before any repeats (WallpaperMemory); sequential order is unchanged. */
+    private File pickFresh(List<File> playable, String current) {
+        if (!WallpaperRotation.ORDER_SHUFFLE.equals(order)) return WallpaperRotation.pick(playable, current, order, random);
+        List<String> names = new ArrayList<>();
+        for (File file : playable) names.add(file.getName());
+        String name = WallpaperMemory.next(names, seen, current, random);
+        WallpaperMemory.saveSeen(context, seen);   // next() may have started a new round
+        return name == null ? null : WallpaperRotation.find(playable, name);
+    }
+
+    /** A banned picture leaves the rotation now; a Wallhaven one is deleted too (the sync drops Tastemaker ones). */
+    private void ban(String name) {
+        files.removeIf(file -> file.getName().equals(name));
+        if (WallpaperMemory.wallhavenId(name) != null) {
+            for (File file : all) if (file.getName().equals(name)) file.delete();
+        }
+    }
+
+    private void dropBanned() {
+        java.util.Set<String> banned = WallpaperMemory.banned(context);
+        if (!banned.isEmpty()) files.removeIf(file -> banned.contains(file.getName()));
+    }
+
+    /** Fewer than 5 unseen Wallhaven pictures left: fetch a fresh batch in the background, at most once a minute. */
+    private void topUp() {
+        if (folder == null || context.getString(R.string.wallhaven_key).isEmpty()
+                || !WallpaperSources.wantsWallhaven(WallpaperSources.effective(context))) return;
+        int unseen = 0;
+        for (File file : files) {
+            String name = file.getName();
+            if (WallpaperMemory.wallhavenId(name) != null && !seen.contains(name)) unseen++;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (unseen >= 5 || (lastTopUp != 0 && now - lastTopUp < 60_000)) return;
+        lastTopUp = now;
+        TastemakerSync.fetchWallhavenNow(context, added -> { });
     }
 
     /** The refresh button's source chooser: rotate through {@code source}'s pictures from now, starting at once. */
@@ -203,6 +255,7 @@ final class WallpaperPlayer {
         List<File> chosen = WallpaperSources.filter(all, single, source, nsfw);
         files.clear();
         files.addAll(chosen);
+        dropBanned();
         next();
     }
 
@@ -215,6 +268,10 @@ final class WallpaperPlayer {
         files.clear();
         files.addAll(WallpaperSources.filter(all, single, WallpaperSources.effective(context),
                 WallpaperSources.nsfw(context)));
+        dropBanned();
+        java.util.Set<String> present = new java.util.HashSet<>();
+        for (File file : all) present.add(file.getName());
+        if (seen.retainAll(present)) WallpaperMemory.saveSeen(context, seen);   // forget files that are gone
         if (captionsOn) names = WallpaperCaptions.read(folder);
     }
 
@@ -243,6 +300,8 @@ final class WallpaperPlayer {
                 }
                 show(bitmap);
                 displayed = next.getName();
+                shownAt = android.os.SystemClock.elapsedRealtime();
+                if (seen.add(displayed)) WallpaperMemory.saveSeen(context, seen);
                 showCaption(true);
                 if (save) {
                     preferences.edit().putString("image", displayed)
