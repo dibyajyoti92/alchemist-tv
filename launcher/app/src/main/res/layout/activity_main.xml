@@ -397,14 +397,21 @@
     </LinearLayout>
 
     <!-- switch_row (Alchemist fork): "SWITCH TO", then a pill per named input and Live TV, filled in code.
-         An overlay on the bottom edge, so it doesn't change the grid's height; centred 501dp down (mockup 1002 px). -->
+         An overlay on the bottom edge, so it doesn't change the grid's height; centred 501dp down (mockup 1002 px).
+         The padding, taken back off the margins, is room for a focused pill's zoom and glow (PillFocus). -->
     <LinearLayout
         android:id="@+id/switchRow"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="22dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="-10dp"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="32dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:visibility="gone">

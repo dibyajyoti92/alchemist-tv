@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- switch_row pill, focused: the mockup's frosted lavender-to-violet fill, a 1dp lavender ring and a light top
+     edge. No live blur before API 31, so "frosted" is translucent layers. The mockup's 115deg gradient has four
+     stops; XML takes three and angles in 45deg steps, so 315 (corner to corner, about 13deg below level on a pill)
+     with the 0, 75 and 100 % stops exact and the 40 % stop within a few units. PillFocus adds the glow and sweep. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:startColor="#D9D6C4FF"
+                android:centerColor="#8C5C46D2"
+                android:centerX="0.75"
+                android:endColor="#4DFFFFFF" />
+            <stroke android:width="1dp" android:color="#8CE8E0FF" />
+            <corners android:radius="17dp" />
+        </shape>
+    </item>
+    <!-- The top edge highlight, inside the ring and faded at the ends where the corners curve away. -->
+    <item android:gravity="top" android:height="1dp" android:top="1dp" android:left="10dp" android:right="10dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#80FFFFFF"
+                android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

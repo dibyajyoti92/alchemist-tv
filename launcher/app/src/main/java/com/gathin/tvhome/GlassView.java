@@ -26,6 +26,10 @@ public class GlassView extends View {
     private int glowRgb = 0xFFFFFF;
     /** Glow strength: the white glow stays faint, a coloured one needs more alpha to read as warm light. */
     private int glowAlpha = 0x30;
+    /** alchemist_header: the fork's focus ring, see useRing. */
+    private boolean ring;
+    /** The fork's tile focus (the mockup's .tile.focus): outline 2dp wide, 2dp off the tile, and the glow under it. */
+    static final int RING_OUTLINE = 0xF2E8E0FF, RING_GLOW = 0x73A88CFF;
 
     public GlassView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -41,9 +45,28 @@ public class GlassView extends View {
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
-    /** Tints the rim and the outer glow; 0 restores the plain white glass. */
+    /**
+     * The fork's focus instead of the glass slab: no fill or sheen over the tile, a lavender outline 2dp off its
+     * edge and a 20dp violet glow. Still one view on springs, cached in its hardware layer.
+     */
+    void useRing() {
+        ring = true;
+        rim.setColor(RING_OUTLINE);
+        rim.setStrokeWidth(2f * density);
+        glowAlpha = RING_GLOW >>> 24;
+        setAccent(0);
+    }
+
+    /** Room around the tile for the glow (and the ring's outline), in px: the glass is the tile plus this each side. */
+    float inset() {
+        return (ring ? 24f : 6f) * density;
+    }
+
+    /** Tints the rim and the outer glow; 0 restores the plain white glass. With the ring only the glow takes it. */
     void setAccent(int argb) {
-        if (argb == 0) {
+        if (ring) {
+            glowRgb = (argb == 0 ? RING_GLOW : argb) & 0xFFFFFF;
+        } else if (argb == 0) {
             glowRgb = 0xFFFFFF;
             glowAlpha = 0x30;
             rim.setColor(0xCCFFFFFF);
@@ -72,8 +95,12 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float inset = 6f * density;   // room for the glow
+        float inset = inset();   // room for the glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
+        if (ring) {
+            drawRing(canvas, inset);
+            return;
+        }
 
         // Outer glow: thin rings across the inset, each a little fainter, so it fades out smoothly. Three wide
         // strokes left visible bands once the glow took an app's colour at a stronger alpha. The hardware layer
@@ -98,5 +125,21 @@ public class GlassView extends View {
         canvas.restore();
 
         canvas.drawRoundRect(rect, radius, radius, rim);
+    }
+
+    /** The mockup's box-shadow 0 0 40px 8px: full strength for 4dp, then fading out across the rest of the inset. */
+    private void drawRing(Canvas canvas, float inset) {
+        int rings = 24;
+        float step = inset / rings, spread = 4f * density;
+        glow.setStrokeWidth(step + 0.5f);
+        for (int i = 0; i < rings; i++) {
+            float o = step * (i + 0.5f);
+            float t = o < spread ? 1f : 1f - (o - spread) / (inset - spread);
+            glow.setColor(Math.round(glowAlpha * t * t) << 24 | glowRgb);
+            canvas.drawRoundRect(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o, radius + o, radius + o, glow);
+        }
+        // The 2dp stroke centred 3dp out covers 2..4dp off the tile, the mockup's outline-offset.
+        float out = 3f * density;
+        canvas.drawRoundRect(rect.left - out, rect.top - out, rect.right + out, rect.bottom + out, radius + out, radius + out, rim);
     }
 }
