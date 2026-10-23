@@ -172,7 +172,7 @@
         android:clipToPadding="false">
 
         <!-- alchemist_header (Alchemist fork): the fork's top bar, shown instead of the clock block and the pills.
-             The margins put it 48dp from the sides and 32dp from the top. -->
+             The margins put it 48dp from the sides and 27dp from the top (row centred on the mockup's y 85 px). -->
         <include
             android:id="@+id/alchemistHeader"
             layout="@layout/header_alchemist"
@@ -180,7 +180,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="-8dp"
             android:layout_marginEnd="-8dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="1dp"
             android:visibility="gone" />
 
         <!-- No clipping down to the pills: with advanced effects a focused pill scales up past its row. -->
