@@ -82,6 +82,11 @@ final class AppLibraryDialog {
     private final LinearLayout panel;
     private final boolean reducedMotion;
     private final boolean selectionMode;
+    /**
+     * switch_row (Alchemist fork): Home shows only the dock, so the library is where every other app opens. OK opens
+     * any app, and Add to Home / Remove from Home are not offered, so nothing is written to LibraryApps.
+     */
+    private final boolean launchOnly;
     private final boolean animations;
     private final boolean rtl;
     private TextView instructions;
@@ -143,13 +148,15 @@ final class AppLibraryDialog {
         if (popup.isShowing()) popup.update(width, height);
     }
 
-    AppLibraryDialog(Activity activity, boolean animations, boolean reducedMotion, boolean selectionMode, Predicate<String> onHome, Runnable changed, Runnable dismissed) {
+    AppLibraryDialog(Activity activity, boolean animations, boolean reducedMotion, boolean selectionMode, boolean launchOnly,
+                     Predicate<String> onHome, Runnable changed, Runnable dismissed) {
         this.activity = activity;
         this.animations = animations;
         this.rtl = activity.getResources().getBoolean(R.bool.rtl_app_grid);
         this.reducedMotion = reducedMotion;
-        this.selectionMode = selectionMode;
-        this.onHome = onHome;
+        this.launchOnly = launchOnly;
+        this.selectionMode = selectionMode && !launchOnly;
+        this.onHome = launchOnly ? pkg -> true : onHome;   // "on Home" makes OK open the app
         this.changed = changed;
         this.dismissed = dismissed;
         density = activity.getResources().getDisplayMetrics().density;
@@ -524,7 +531,7 @@ final class AppLibraryDialog {
         });
         addAction(rows, R.string.library_open, () -> open(app));
         boolean home = onHome.test(pkg);
-        addAction(rows, home ? R.string.library_remove_shortcut : R.string.library_add_home,
+        if (!launchOnly) addAction(rows, home ? R.string.library_remove_shortcut : R.string.library_add_home,
                 () -> changeHome(app, !home));
         addAction(rows, R.string.library_app_info, () -> {
             close();
@@ -635,10 +642,11 @@ final class AppLibraryDialog {
             name.setText(label(app));
             name.setEllipsize(TextUtils.TruncateAt.END);
             TextView status = holder.itemView.findViewById(R.id.status);
-            boolean home = onHome.test(pkg);
+            boolean home = !launchOnly && onHome.test(pkg);
             boolean recent = !selectionMode && LibraryApps.recent(installTimes.getOrDefault(pkg, 0L), catalogTime);
             status.setText(home ? R.string.library_on_home : recent ? R.string.library_recent : R.string.library_add_home);
-            status.setVisibility(View.VISIBLE);
+            // launchOnly: no "On Home" or "Add to Home" status, only "Recent".
+            status.setVisibility(!launchOnly || recent ? View.VISIBLE : View.GONE);
             holder.itemView.setBackground(surface(home ? 0x1475BBA4 : 0x0CFFFFFF, 18));
             View check = holder.itemView.findViewById(R.id.dot);
             check.getLayoutParams().width = dp(home ? 18 : 8);
