@@ -98,13 +98,14 @@ class SkyPlaceSection(unittest.TestCase):
                       "the page has to name the file a reader edits, not only its file name")
 
     def test_the_two_resources_exist_and_are_empty_by_default(self):
-        for name in ("latitude", "longitude"):
+        # The Alchemist fork sets Bengaluru for its weather line.
+        for name, value in (("latitude", "12.9716"), ("longitude", "77.5946")):
             m = re.search(r'<string name="%s"([^>]*)>([^<]*)</string>' % name, self.config_xml)
             if m is None:
                 self.fail(f"config.xml has no {name} string resource")
             self.assertIn('translatable="false"', m.group(1), f"{name} is a number, not a translation")
-            self.assertEqual(m.group(2), "",
-                             f"{name} is no longer empty by default; the page's fallback may be stale")
+            self.assertEqual(m.group(2), value,
+                             f"{name} is no longer the fork's Bengaluru value; the page's fallback may be stale")
 
     def test_the_fixed_day_it_quotes_is_the_one_sky_java_draws(self):
         times = reference_times(self.java)

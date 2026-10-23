@@ -116,6 +116,12 @@ A new key needs one there in the same pull request.
 | `ambient_glow` | bool | The glow behind the dock in the focused app's colour (`true` by default); `false` keeps only `background_color` or the wallpaper, e.g. for a calm photo background |
 | `app_glow` | bool | The focus highlight glows in the focused app's colour on every tile, as `cinematic_home` does for the dock (`false` by default) |
 | `fade_rows` | bool | The rows fade out as they scroll up under the clock instead of being cut off at a hard line; the wallpaper or sky shows through. The grid then draws into a hardware layer (about 6 MB of graphics memory at 1080p) (`false` by default) |
+| `alchemist_header` | bool | config.xml only (Alchemist fork): the Alchemist wordmark header on Home |
+| `hero_text` | string | config.xml only (Alchemist fork): the greeting line on Home (`Welcome Back!`); empty hides it |
+| `switch_row` | bool | config.xml only (Alchemist fork): the row of quick switches on Home |
+| `tastemaker_sync` | bool | config.xml only (Alchemist fork): sync the Alchemist Tastemaker gallery into the `wallpapers/` rotation, at most every 6 hours |
+| `tastemaker_key` | string | config.xml only (Alchemist fork): public Supabase publishable key for the Tastemaker wallpaper list |
+| `weather_line` | bool | config.xml only (Alchemist fork): the temperature and weather line on Home, for `latitude` and `longitude` |
 
 ## Wallpapers
 
