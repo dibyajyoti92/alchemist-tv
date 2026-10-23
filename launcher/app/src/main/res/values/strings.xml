@@ -145,4 +145,9 @@
     <!-- Cinematic top shelf (cinematic_home): the line under the focused dock app's name; %1$s is when it was
          last opened, e.g. "5 minutes ago" or "yesterday, 9:40 pm". -->
     <string name="last_opened">Last opened %1$s</string>
+    <!-- alchemist_header (Alchemist fork): the header's own words, in the brand's lower case; not translated. -->
+    <string name="alchemist_tv" translatable="false">TV</string>
+    <string name="nav_home" translatable="false">home</string>
+    <string name="nav_apps" translatable="false">apps</string>
+    <string name="nav_search" translatable="false">Search</string>
 </resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- alchemist_header: "home" is the current page, so it keeps a 1dp underline under its text, focused or not. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/nav_item_bg" />
+    <item android:left="8dp" android:right="8dp" android:bottom="3dp"
+        android:gravity="bottom|fill_horizontal" android:height="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

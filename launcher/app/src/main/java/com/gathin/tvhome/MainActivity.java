@@ -690,6 +690,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
+        if (cfg.alchemistHeader) setUpAlchemistHeader(btnSettings);
 
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
@@ -747,7 +748,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean openInputsIfAsked(Intent intent) {
         if (intent == null || !ACTION_VIEW_INPUTS.equals(intent.getAction())) return false;
         setIntent(new Intent(Intent.ACTION_MAIN));
-        View anchor = topMenu ? findViewById(R.id.btnSettings) : btnInputs;
+        View anchor = topMenu || navSettings != null ? settingsAnchor() : btnInputs;
         if (anchor.getVisibility() != View.VISIBLE) return true;
         if (anchor.isLaidOut()) {
             anchor.requestFocus();
@@ -2118,7 +2119,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position < COLUMNS) return false;          // dock row: let focus move to the top bar
+            if (position < COLUMNS) {
+                if (navHome == null) return false;         // dock row: let focus move to the top bar
+                navHome.requestFocus();
+                grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                return true;
+            }
             target = position - COLUMNS;
         } else {
             int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
@@ -2143,6 +2149,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The first top-bar button after Inputs that is shown: the network pill, Reorder, then Settings (always there). */
     private View firstTopButton() {
+        if (navHome != null) return navHome;
         if (btnWifi.getVisibility() == View.VISIBLE) return btnWifi;
         if (btnReorder.getVisibility() == View.VISIBLE) return btnReorder;
         return findViewById(R.id.btnSettings);
@@ -2469,6 +2476,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ColorStateList wifiOnlineTint, wifiPlainTint;
     /** The app library button in the top bar (library_button). */
     private View btnLibraryTop;
+    /** alchemist_header's "home" and gear; null while the fork header is off. */
+    private View navHome, navSettings;
     /** The open library came from that button: closing it returns there instead of scrolling to the grid's end. */
     private boolean libraryFromTopBar;
 
@@ -2690,8 +2699,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // top_menu: the pill is gone, so the list hangs under the gear, growing inward from the right.
         // Read the switch, not the pill: show_inputs_pill=false hides the pill too, and there the list
         // keeps its usual place.
-        boolean underGear = topMenu;
-        View anchor = findViewById(underGear ? R.id.btnSettings : R.id.btnInputs);
+        boolean underGear = topMenu || navSettings != null;   // the fork header has no Inputs pill either
+        View anchor = underGear ? settingsAnchor() : btnInputs;
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
 
@@ -2911,9 +2920,61 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- launcher settings and module cards -------------------------------------------------------
 
+    /** The view the gear's popups hang under: the fork header's gear when it is on, else the Settings pill. */
+    private View settingsAnchor() {
+        return navSettings != null ? navSettings : findViewById(R.id.btnSettings);
+    }
+
+    /**
+     * alchemist_header: the fork's top bar takes the place of the clock block and the pills. Those stay in the
+     * layout, hidden, so the code that keeps them up to date runs as before; "apps" and the gear do exactly what
+     * the library button and the Settings pill do.
+     */
+    private void setUpAlchemistHeader(View btnSettings) {
+        findViewById(R.id.alchemistHeader).setVisibility(View.VISIBLE);
+        findViewById(R.id.leftBlock).setVisibility(View.GONE);
+        findViewById(R.id.topButtons).setVisibility(View.GONE);
+        clockBlock = findViewById(R.id.clock24);   // updateClockVisibility hides it until the time is valid
+        navHome = findViewById(R.id.navHome);
+        navSettings = findViewById(R.id.navSettings);
+        View libraryButton = btnLibraryTop;
+        View navApps = findViewById(R.id.navApps);
+        navApps.setOnClickListener(v -> libraryButton.callOnClick());
+        btnLibraryTop = navApps;   // closing a library opened from the top bar gives focus back to "apps"
+        navSettings.setOnClickListener(v -> btnSettings.callOnClick());
+        navSettings.setOnLongClickListener(v -> btnSettings.performLongClick());
+        View navSearch = findViewById(R.id.navSearch);
+        navSearch.setOnClickListener(v -> openSearch());
+        // Left and Right stop at the ends through nextFocus* in header_alchemist; Up has nowhere to go, and
+        // Down goes back to the dock tile Up came from.
+        View.OnKeyListener navKeys = (v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusTile(lastFocused % COLUMNS);
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_UP;
+        };
+        for (View item : new View[]{navHome, navApps, navSearch, navSettings}) {
+            item.setOnKeyListener(navKeys);
+        }
+    }
+
+    /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */
+    private void openSearch() {
+        for (String action : SearchIntents.actions()) {
+            Intent i = new Intent(action);
+            if (getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                open(i);
+                return;
+            }
+        }
+        open(new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=")));
+    }
+
     /** top_menu: the gear's dropdown, standing in for the Inputs, Wi-Fi and Settings pills. */
     private void showTopMenu() {
-        View anchor = findViewById(R.id.btnSettings);
+        View anchor = settingsAnchor();
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (220 * density));
@@ -2941,7 +3002,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
     private void showSettingsMenu() {
-        View anchor = findViewById(R.id.btnSettings);
+        View anchor = settingsAnchor();
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (200 * density));
@@ -3138,7 +3199,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void showModuleCardsNow() {
-        View anchor = findViewById(R.id.btnSettings);
+        View anchor = settingsAnchor();
         View panel = getLayoutInflater().inflate(R.layout.popup_cards, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         final PopupWindow popup = glassPopup(panel, (int) (400 * density));

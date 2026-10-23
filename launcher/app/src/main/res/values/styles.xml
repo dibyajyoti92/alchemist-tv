@@ -6,6 +6,34 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
+    <!-- alchemist_header: a text item in the header's nav. The bottom padding leaves room for home's underline. -->
+    <style name="NavText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:background">@drawable/nav_item_bg</item>
+        <item name="android:textColor">@color/nav_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@string/font_light</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- alchemist_header: an icon item in the header's nav (15dp icon, same focus wash as the text items). -->
+    <style name="NavIcon">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:background">@drawable/nav_item_bg</item>
+        <item name="android:tint">@color/nav_icon</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <!-- Frosted pill, tvOS style. -->
     <style name="TopButtonBase">
         <item name="android:layout_width">wrap_content</item>

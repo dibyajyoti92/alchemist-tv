@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, search, settings, the
+     weather (filled in by weather_line) and a 24-hour clock at the right. Sizes are the approved mockup's
+     pixels at 1920x1080 halved, since the TV draws 2 px per dp. Nav items carry 8dp padding for their focus
+     wash, so the 6dp margins between them read as the mockup's 22dp gaps. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+
+    <ImageView
+        android:id="@+id/wordmark"
+        android:layout_width="wrap_content"
+        android:layout_height="15dp"
+        android:adjustViewBounds="true"
+        android:src="@drawable/alchemist_wordmark"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="11dp"
+        android:text="@string/alchemist_tv"
+        android:textColor="#D9FFFFFF"
+        android:textSize="11sp"
+        android:fontFamily="@string/font_light"
+        android:letterSpacing="0.55"
+        android:includeFontPadding="false" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/navHome"
+        style="@style/NavText"
+        android:background="@drawable/nav_home_bg"
+        android:textColor="#FFFFFFFF"
+        android:text="@string/nav_home"
+        android:nextFocusLeft="@id/navHome"
+        android:nextFocusRight="@+id/navApps" />
+
+    <TextView
+        android:id="@+id/navApps"
+        style="@style/NavText"
+        android:layout_marginStart="6dp"
+        android:text="@string/nav_apps"
+        android:nextFocusLeft="@id/navHome"
+        android:nextFocusRight="@+id/navSearch" />
+
+    <ImageButton
+        android:id="@+id/navSearch"
+        style="@style/NavIcon"
+        android:src="@drawable/ic_search"
+        android:contentDescription="@string/nav_search"
+        android:nextFocusLeft="@id/navApps"
+        android:nextFocusRight="@+id/navSettings" />
+
+    <ImageButton
+        android:id="@+id/navSettings"
+        style="@style/NavIcon"
+        android:src="@drawable/ic_settings_outline"
+        android:contentDescription="@string/settings"
+        android:nextFocusLeft="@id/navSearch"
+        android:nextFocusRight="@id/navSettings" />
+
+    <LinearLayout
+        android:id="@+id/weather"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="8dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:alpha="0.9"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/weatherIcon"
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/weatherTemp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp"
+            android:fontFamily="@string/font_light"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <!-- Always 24-hour, whatever the TV's 12/24-hour setting. -->
+    <TextClock
+        android:id="@+id/clock24"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:format12Hour="HH:mm"
+        android:format24Hour="HH:mm"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:fontFamily="@string/font_light"
+        android:includeFontPadding="false" />
+</LinearLayout>
