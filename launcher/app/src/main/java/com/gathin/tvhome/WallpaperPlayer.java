@@ -88,7 +88,7 @@ final class WallpaperPlayer {
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         names = config.wallpaperCaptions && config.wallpaperEnabled && !files.isEmpty()
                 ? WallpaperCaptions.read(files.get(0).getParentFile()) : Collections.emptyMap();
-        caption = names.isEmpty() ? null : makeCaption(context, root);
+        caption = names.isEmpty() ? null : makeCaption(context, root, config.switchRow);
         if (config.wallpaperEnabled && !files.isEmpty()) {
             root.addView(image, 0, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -194,7 +194,7 @@ final class WallpaperPlayer {
      * Small light text under the top-right buttons, above everything else and never focusable. It sits where the
      * top bar ends in every layout, so it does not cover the clock, the stats line or the tiles.
      */
-    private static TextView makeCaption(Context context, FrameLayout root) {
+    private static TextView makeCaption(Context context, FrameLayout root, boolean switchRow) {
         float dp = context.getResources().getDisplayMetrics().density;
         TextView text = new TextView(context);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -214,6 +214,22 @@ final class WallpaperPlayer {
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         params.topMargin = Math.round(110 * dp);
         params.setMarginEnd(Math.round(62 * dp));
+        if (switchRow) {
+            // Alchemist fork: small and dim at the right end of the "Switch to" row, as in the mockup.
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+            text.setTextColor(0x8CFFFFFF);
+            text.setLetterSpacing(0.08f);
+            text.setMaxWidth(Math.round(300 * dp));
+            try {
+                text.setTypeface(UiFont.get(context, R.string.font_light));
+            } catch (Exception ignored) {
+                // the regular font is fine
+            }
+            params.gravity = Gravity.BOTTOM | Gravity.END;
+            params.topMargin = 0;
+            params.bottomMargin = Math.round(33 * dp);
+            params.setMarginEnd(Math.round(48 * dp));
+        }
         root.addView(text, params);
         return text;
     }
