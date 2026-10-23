@@ -114,6 +114,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private String liveTvPkg;
     /** Launcher settings' change count this Home was built with (see onResume). */
     private long settingsRevision;
+    /** This Home's Config (onCreate), for the onResume/onPause hooks. */
+    private Config config;
+    /** TastemakerSync's revision this Home was built with: a newer one means new wallpapers (see onResume). */
+    private long tastemakerRevision;
     /** Idle time on Home before ClockActivity; 0 is off (config.xml, home_idle_clock_minutes). */
     private long idleClockMs;
     private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
@@ -355,6 +359,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
+        config = cfg;
+        tastemakerRevision = TastemakerSync.revision(this);
         appLibrarySelection = cfg.appLibrarySelection;
         // restore_key_services: after a force stop, put back the remote's accessibility helpers that Android took
         // off the list (needs WRITE_SECURE_SETTINGS, granted by build-and-install with RESTORE_KEY_SERVICES=1).
@@ -822,6 +828,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             recreate();
             return;
         }
+        // tastemaker_sync added or removed pictures since this Home was built: rebuild to rotate them.
+        if (TastemakerSync.rebuildNeeded(tastemakerRevision, TastemakerSync.revision(this))) {
+            recreate();
+            return;
+        }
+        if (config.tastemakerSync) TastemakerSync.maybeRun(this, config);
         restartIdleClock();
         promptsPaused = false;
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory

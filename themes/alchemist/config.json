@@ -1,0 +1,8 @@
+{
+  "wallpaper": true,
+  "wallpaper_rotation_minutes": 30,
+  "wallpaper_order": "shuffle",
+  "wallpaper_dim": 25,
+  "wallpaper_captions": true,
+  "ambient_glow": false
+}
