@@ -138,6 +138,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView grid;
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
+    /** Live temperature in the Alchemist header (config weather_line); null when it or the header is off. */
+    private WeatherLine weatherLine;
     private GlassView glass;
     private View ambient;
     private TextView heroName;
@@ -691,6 +693,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
         if (cfg.alchemistHeader) setUpAlchemistHeader(btnSettings);
+        if (cfg.weatherLine && cfg.alchemistHeader) {
+            weatherLine = new WeatherLine(findViewById(R.id.weather), findViewById(R.id.weatherIcon),
+                    findViewById(R.id.weatherTemp), getString(R.string.latitude), getString(R.string.longitude));
+        }
 
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
@@ -868,6 +874,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (showStats) startStats();
         sky.update();
         wallpaperPlayer.start();
+        if (weatherLine != null) weatherLine.start();
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && diya != null) {
             diya.start();
@@ -1037,6 +1044,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         root.removeCallbacks(showIdleClock);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
+        if (weatherLine != null) weatherLine.stop();
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
@@ -1099,6 +1107,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onDestroy();
         unregisterReceiver(packageReceiver);
         wallpaperPlayer.close();
+        if (weatherLine != null) weatherLine.close();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) tim.unregisterCallback(inputCallback);

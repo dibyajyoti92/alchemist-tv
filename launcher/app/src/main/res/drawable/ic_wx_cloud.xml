@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- weather_line: clouds: cloud (Tabler outline style), white 1.6 stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="15dp" android:height="15dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6.657,18c-2.572,0 -4.657,-2.007 -4.657,-4.483c0,-2.475 2.085,-4.482 4.657,-4.482c0.393,-1.762 1.794,-3.2 3.675,-3.773c1.88,-0.572 3.956,-0.114 5.298,1.192c1.342,1.306 1.747,3.24 1.058,4.929l0.612,0c1.87,0 3.2,1.5 3.2,3.2s-1.33,3.417 -3.2,3.417z" />
+</vector>
