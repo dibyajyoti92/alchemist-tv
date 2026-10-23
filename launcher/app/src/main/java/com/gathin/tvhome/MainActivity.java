@@ -2664,8 +2664,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         int gap = (int) (11 * density);
         for (View pill : switchPills) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // The inflated params keep item_switch_pill's 34 dp height; wrap_content shrank the pill to its icon.
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) pill.getLayoutParams();
             // Hebrew: the label sits on the right and the pills grow leftwards from it.
             if (rtlAppGrid) lp.rightMargin = gap; else lp.leftMargin = gap;
             PillFocus.attach(pill, reducedMotion || !animations);
