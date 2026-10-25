@@ -39,7 +39,7 @@ final class TastemakerSync {
     private static final int MAX_FILES = 100;
     private static final String PREFS = "tastemaker";
     private static final String LAST_OK = "last_ok", CAPPED = "capped", REVISION = "revision";
-    private static final String WH_LAST_OK = "wh_last_ok", WN_LAST_OK = "wn_last_ok";
+    private static final String WH_LAST_OK = "wh_last_ok", WN_LAST_OK = "wn_last_ok", SP_LAST_RUN = "sp_last_run";
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final java.util.Random PAGES = new java.util.Random();
@@ -78,17 +78,25 @@ final class TastemakerSync {
         boolean tastemaker = config.tastemakerSync && WallpaperSources.wantsTastemaker(source);
         boolean wallhaven = WallpaperSources.wantsWallhaven(source);   // effective() is Tastemaker without a key
         boolean nsfw = wallhaven && WallpaperSources.nsfw(app);
-        if (!(tastemaker || wallhaven) || !RUNNING.compareAndSet(false, true)) return;
+        boolean spotlight = WallpaperSources.spotlightOn(app)
+                && (!app.getString(R.string.tmdb_key).isEmpty() || YouTubeSignIn.signedIn(app));
+        if (!(tastemaker || wallhaven || spotlight) || !RUNNING.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
                 File dir = Config.dir(app);
-                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS), tastemaker, wallhaven, nsfw);
+                if (dir != null) sync(app, new File(dir, ThemeFiles.WALLPAPERS), tastemaker, wallhaven, nsfw, spotlight);
             } catch (Exception | OutOfMemoryError e) {
                 Log.w(TAG, "sync failed", e);   // files and last_ok stay as they were
             } finally {
                 RUNNING.set(false);
             }
         });
+    }
+
+    /** Spotlight switched on or the TV just signed in to YouTube: the next sync runs now, whatever the 6 h cadence says. */
+    static void runSpotlightNow(Context context, Config config) {
+        prefs(context.getApplicationContext()).edit().remove(SP_LAST_RUN).apply();
+        maybeRun(context, config);
     }
 
     /**
@@ -175,8 +183,8 @@ final class TastemakerSync {
      * One run for both feeds: Tastemaker, then Wallhaven, then captions.txt once. A feed whose list fails to load
      * or parse changes nothing of its own (no deletes, no last_ok) and leaves the other feed's work standing.
      */
-    private static void sync(Context ctx, File folder, boolean tastemaker, boolean wallhaven, boolean nsfw)
-            throws Exception {
+    private static void sync(Context ctx, File folder, boolean tastemaker, boolean wallhaven, boolean nsfw,
+                             boolean spotlight) throws Exception {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("no wallpapers folder");
         String[] names = folder.list();
         if (names == null) throw new IOException("wallpapers folder unreadable");
@@ -190,7 +198,8 @@ final class TastemakerSync {
                 !tmCached.isEmpty());
         boolean whDue = wallhaven && Wallhaven.due(now, prefs.getLong(WH_LAST_OK, 0), whCached.size(), INTERVAL_MS);
         boolean wnDue = nsfw && Wallhaven.due(now, prefs.getLong(WN_LAST_OK, 0), wnCached.size(), INTERVAL_MS);
-        if (!tmDue && !whDue && !wnDue) return;
+        boolean spDue = spotlight && SpotlightSync.due(now, prefs.getLong(SP_LAST_RUN, 0));
+        if (!tmDue && !whDue && !wnDue && !spDue) return;
 
         boolean roomy = folder.getUsableSpace() >= MIN_FREE_BYTES;
         SharedPreferences.Editor edit = prefs.edit();
@@ -218,6 +227,14 @@ final class TastemakerSync {
             } catch (Exception | OutOfMemoryError e) {
                 Log.w(TAG, "wallhaven nsfw sync failed", e);
             }
+        }
+        if (spDue) {
+            try {
+                changed |= SpotlightSync.run(ctx, folder, roomy, now);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.w(TAG, "spotlight sync failed", e);
+            }
+            edit.putLong(SP_LAST_RUN, now);
         }
 
         String[] after = folder.list();
@@ -321,7 +338,7 @@ final class TastemakerSync {
     }
 
     /** True when {@code target} was written from {@code url}; a failure is logged and leaves nothing behind. */
-    private static boolean download(Context ctx, String url, File target) {
+    static boolean download(Context ctx, String url, File target) {
         File temp = null;
         try {
             temp = File.createTempFile("wallpaper", ".img", ctx.getCacheDir());
