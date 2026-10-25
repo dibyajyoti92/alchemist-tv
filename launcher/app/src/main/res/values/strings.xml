@@ -167,6 +167,14 @@
     <!-- Spotlight (Alchemist fork): content cards as wallpapers; English only like the rest of the fork. -->
     <string name="spotlight_watch" translatable="false">▶  Watch on %1$s</string>
     <string name="spotlight_missing" translatable="false">%1$s isn\'t installed</string>
+    <string name="source_content" translatable="false">Content only</string>
+    <string name="spotlight_mix_on" translatable="false">Content cards: on</string>
+    <string name="spotlight_mix_off" translatable="false">Content cards: off</string>
+    <string name="youtube_sign_in" translatable="false">Sign in to YouTube</string>
+    <string name="youtube_sign_out" translatable="false">Sign out of YouTube</string>
+    <string name="youtube_code" translatable="false">Go to %1$s and enter %2$s</string>
+    <string name="youtube_signed_in" translatable="false">Signed in to YouTube</string>
+    <string name="youtube_sign_in_failed" translatable="false">YouTube sign-in didn\'t finish</string>
     <string name="nsfw_pin_title" translatable="false">Enter PIN</string>
     <string name="nsfw_wrong_pin" translatable="false">Wrong PIN</string>
     <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->

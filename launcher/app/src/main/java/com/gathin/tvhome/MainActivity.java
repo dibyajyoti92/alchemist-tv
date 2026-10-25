@@ -3236,13 +3236,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         PopupWindow popup = glassPopup(panel, (int) (200 * density));
         String current = WallpaperSources.chosen(this);
         View focus = null;
-        String[] sources = {WallpaperSources.TASTEMAKER, WallpaperSources.WALLHAVEN, WallpaperSources.BOTH};
-        int[] titles = {R.string.source_tastemaker, R.string.source_wallhaven, R.string.source_both};
+        // Spotlight's rows need a TMDB key or a YouTube OAuth client in this build (launcher/local.properties).
+        boolean spotlightKeys = !getString(R.string.tmdb_key).isEmpty() || YouTubeSignIn.available(this);
+        String[] sources = spotlightKeys
+                ? new String[]{WallpaperSources.TASTEMAKER, WallpaperSources.WALLHAVEN, WallpaperSources.BOTH, WallpaperSources.CONTENT}
+                : new String[]{WallpaperSources.TASTEMAKER, WallpaperSources.WALLHAVEN, WallpaperSources.BOTH};
+        int[] titles = {R.string.source_tastemaker, R.string.source_wallhaven, R.string.source_both, R.string.source_content};
         for (int i = 0; i < sources.length; i++) {
             String source = sources[i];
             addSettingsMenuRow(rows, popup, titles[i], () -> {
                 WallpaperSources.save(this, source);
                 applyWallpaperSource();
+                if (WallpaperSources.CONTENT.equals(source)) TastemakerSync.runSpotlightNow(this, config);
             });
             View row = rows.getChildAt(rows.getChildCount() - 1);
             ImageView check = row.findViewById(R.id.icon);
@@ -3278,10 +3283,87 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 }
             });
         }
+        // Spotlight: cards mixed into this source (every third picture), and the YouTube sign-in for subscription cards.
+        if (spotlightKeys && !WallpaperSources.CONTENT.equals(current)) {
+            boolean mix = WallpaperSources.mix(this);
+            addSettingsMenuRow(rows, popup, mix ? R.string.spotlight_mix_on : R.string.spotlight_mix_off, () -> {
+                WallpaperSources.saveMix(this, !mix);
+                applyWallpaperSource();
+                if (!mix) TastemakerSync.runSpotlightNow(this, config);
+            });
+        }
+        if (YouTubeSignIn.available(this)) {
+            boolean signedIn = YouTubeSignIn.signedIn(this);
+            addSettingsMenuRow(rows, popup, signedIn ? R.string.youtube_sign_out : R.string.youtube_sign_in, () -> {
+                if (signedIn) {
+                    YouTubeSignIn.signOut(this);
+                    TastemakerSync.runSpotlightNow(this, config);   // the YouTube cards leave at this sync
+                } else {
+                    root.post(this::signInToYouTube);
+                }
+            });
+        }
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
         (focus != null ? focus : rows.getChildAt(0)).requestFocus();
+    }
+
+    /**
+     * YouTube sign-in: the dialog shows Google's code, a background thread polls until the owner approves it on
+     * their phone, refuses, the code expires, or the dialog is closed (which stops the polling).
+     */
+    private void signInToYouTube() {
+        Context app = getApplicationContext();
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.youtube_sign_in)
+                .setMessage("…")
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        java.util.concurrent.atomic.AtomicBoolean open = new java.util.concurrent.atomic.AtomicBoolean(true);
+        dialog.setOnDismissListener(d -> open.set(false));
+        dialog.show();
+        Runnable failed = () -> {
+            if (!open.get()) return;
+            dialog.dismiss();
+            Toast.makeText(this, R.string.youtube_sign_in_failed, Toast.LENGTH_LONG).show();
+        };
+        new Thread(() -> {
+            try {
+                YouTubeSignIn.DeviceCode code = YouTubeSignIn.start(app);
+                String url = code.verificationUrl.replaceFirst("^https?://(www\\.)?", "");
+                String message = getString(R.string.youtube_code, url, code.userCode);
+                SpannableString text = new SpannableString(message);
+                int at = message.indexOf(code.userCode);
+                if (at >= 0) {
+                    text.setSpan(new android.text.style.RelativeSizeSpan(1.8f), at, at + code.userCode.length(),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                runOnUiThread(() -> dialog.setMessage(text));
+                long wait = code.intervalSec * 1000L;
+                while (open.get() && System.currentTimeMillis() < code.expiresAtMs) {
+                    Thread.sleep(wait);
+                    if (!open.get()) return;
+                    YouTubeSignIn.Poll poll = YouTubeSignIn.poll(app, code);
+                    if (poll == YouTubeSignIn.Poll.SLOW_DOWN) {
+                        wait += 5000;
+                    } else if (poll == YouTubeSignIn.Poll.SIGNED_IN) {
+                        runOnUiThread(() -> {
+                            if (open.get()) dialog.dismiss();
+                            Toast.makeText(this, R.string.youtube_signed_in, Toast.LENGTH_SHORT).show();
+                            TastemakerSync.runSpotlightNow(this, config);
+                        });
+                        return;
+                    } else if (poll != YouTubeSignIn.Poll.PENDING) {
+                        break;
+                    }
+                }
+                runOnUiThread(failed);
+            } catch (IOException | InterruptedException | RuntimeException e) {
+                android.util.Log.w("TvHome.Spotlight", "youtube sign-in failed", e);
+                runOnUiThread(failed);
+            }
+        }, "youtube-sign-in").start();
     }
 
     /** The chosen feed and NSFW mode take over the rotation at once, and a sync starts if one is due. */
