@@ -392,7 +392,7 @@
                             android:layout_gravity="bottom"
                             android:layout_marginBottom="8dp"
                             android:format12Hour="a"
-                            android:format24Hour=""
+                            android:format24Hour="a"
                             android:textColor="#B3FFFFFF"
                             android:textSize="15sp"
                             android:fontFamily="@string/font_medium"
@@ -406,7 +406,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
                             android:format12Hour="h:mm"
-                            android:format24Hour="HH:mm"
+                            android:format24Hour="h:mm"
                             android:textColor="#FFFFFFFF"
                             android:textSize="52sp"
                             android:fontFamily="@string/font_light"
@@ -598,16 +598,36 @@
             android:layout_marginBottom="56dp"
             android:orientation="vertical">
 
-            <TextClock
-                android:id="@+id/ambientTime"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:format24Hour="H:mm"
-                android:format12Hour="H:mm"
-                android:textColor="#FFFFFFFF"
-                android:textSize="96sp"
-                android:fontFamily="@string/font_light"
-                android:includeFontPadding="false" />
+                android:orientation="horizontal"
+                android:baselineAligned="true">
+
+                <TextClock
+                    android:id="@+id/ambientTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format24Hour="h:mm"
+                    android:format12Hour="h:mm"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="96sp"
+                    android:fontFamily="@string/font_light"
+                    android:includeFontPadding="false" />
+
+                <TextClock
+        android:textAllCaps="true"
+                    android:id="@+id/ambientAmPm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:format24Hour="a"
+                    android:format12Hour="a"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="28sp"
+                    android:fontFamily="@string/font_light"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
 
             <TextClock
                 android:id="@+id/ambientDate"

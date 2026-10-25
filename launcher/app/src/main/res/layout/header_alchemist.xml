@@ -82,14 +82,15 @@
         android:nextFocusLeft="@id/navRefresh"
         android:nextFocusRight="@id/navSettings" />
 
-    <!-- Always 24-hour, whatever the TV's 12/24-hour setting. -->
+    <!-- Always 12-hour with AM/PM, whatever the TV's 12/24-hour setting (the id predates that). -->
     <TextClock
+        android:textAllCaps="true"
         android:id="@+id/clock24"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="14dp"
-        android:format12Hour="HH:mm"
-        android:format24Hour="HH:mm"
+        android:format12Hour="h:mm a"
+        android:format24Hour="h:mm a"
         android:textColor="#FFFFFFFF"
         android:textSize="15sp"
         android:fontFamily="@string/font_light"
