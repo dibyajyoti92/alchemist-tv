@@ -15,6 +15,11 @@ final class SwitchRow {
     }
 
     /** The pill's icon from the name given to the input in Settings > Inputs. */
+    /** A pill's live dot: only while the TV reports the device on (not standby, unplugged, or unknown as -1). */
+    static boolean live(int state) {
+        return state == android.media.tv.TvInputManager.INPUT_STATE_CONNECTED;
+    }
+
     static Icon iconFor(String label) {
         String l = label.toLowerCase(Locale.ROOT);
         for (String k : CONSOLES) if (l.contains(k)) return Icon.CONTROLLER;

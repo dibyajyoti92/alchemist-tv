@@ -323,6 +323,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             updateInputsButton();
             buildSwitchRow();
         }
+
+        /** A device on an input turned on or went to standby: the switch row's live dots follow at once. */
+        @Override
+        public void onInputStateChanged(String inputId, int state) {
+            buildSwitchRow();
+        }
     };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
     private final ConnectivityManager.NetworkCallback vpnCallback = new ConnectivityManager.NetworkCallback() {
@@ -2722,13 +2728,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (given == null || given.toString().trim().isEmpty() || given.toString().equals(port)) return;
                 String name = given.toString();
                 String id = input.getId();
-                named.add(switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, () -> openInput(id)));
+                named.add(switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, state, () -> openInput(id)));
             });
         }
         switchPills.addAll(SwitchRow.firstNamed(named, 3));
         Intent liveTv = liveTvMenuIntent(tim);
         if (liveTv != null) {
-            switchPills.add(switchPill(SwitchRow.Icon.TV, getString(R.string.live_tv), null, () -> open(liveTv)));
+            switchPills.add(switchPill(SwitchRow.Icon.TV, getString(R.string.live_tv), null, -1, () -> open(liveTv)));
         }
         int gap = (int) (11 * density);
         for (View pill : switchPills) {
@@ -2745,12 +2751,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         else switchPills.get(0).requestFocus();
     }
 
-    private View switchPill(SwitchRow.Icon icon, String label, String port, Runnable action) {
+    private View switchPill(SwitchRow.Icon icon, String label, String port, int state, Runnable action) {
         View pill = getLayoutInflater().inflate(R.layout.item_switch_pill, switchRow, false);
-        ((ImageView) pill.findViewById(R.id.pillIcon)).setImageResource(
+        ImageView iconView = pill.findViewById(R.id.pillIcon);
+        iconView.setImageResource(
                 icon == SwitchRow.Icon.CONTROLLER ? R.drawable.ic_controller
                         : icon == SwitchRow.Icon.STICK ? R.drawable.ic_stick
                         : icon == SwitchRow.Icon.TV ? R.drawable.ic_tv_outline : R.drawable.ic_hdmi);
+        // Alchemist fork: a green dot while the device on this input is on (switched on, not in standby).
+        if (SwitchRow.live(state)) iconView.setForeground(getDrawable(R.drawable.pill_live_dot));
         ((TextView) pill.findViewById(R.id.pillLabel)).setText(label);
         if (port != null) {
             TextView portView = pill.findViewById(R.id.pillPort);

@@ -37,4 +37,21 @@ public class SwitchRowTest {
         assertEquals(Arrays.asList("a", "b", "c"), SwitchRow.firstNamed(Arrays.asList("a", "b", "c", "d", "e"), 3));
         assertEquals(Arrays.asList("a", "b"), SwitchRow.firstNamed(Arrays.asList("a", "b"), 3));
     }
+
+    @Test
+    public void connectedHasDot() {
+        org.junit.Assert.assertTrue(SwitchRow.live(android.media.tv.TvInputManager.INPUT_STATE_CONNECTED));
+    }
+
+    @Test
+    public void standbyAndUnpluggedHaveNone() {
+        org.junit.Assert.assertFalse(SwitchRow.live(android.media.tv.TvInputManager.INPUT_STATE_CONNECTED_STANDBY));
+        org.junit.Assert.assertFalse(SwitchRow.live(android.media.tv.TvInputManager.INPUT_STATE_DISCONNECTED));
+    }
+
+    @Test
+    public void unknownStateHasNoDot() {
+        // -1: the TV reports every HDMI port connected (the Sony case), so the state means nothing.
+        org.junit.Assert.assertFalse(SwitchRow.live(-1));
+    }
 }
