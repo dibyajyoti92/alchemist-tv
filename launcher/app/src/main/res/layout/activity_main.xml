@@ -104,6 +104,111 @@
         android:importantForAccessibility="no" />
 
     <!-- Top shelf: the focused dock app's name, positioned above the dock in code. -->
+    <!-- Now Playing (Alchemist fork): the playing track in the greeting's place while music plays, positioned above
+         the dock in code; album art, app, title, artist and the transport buttons. -->
+    <LinearLayout
+        android:id="@+id/nowPlaying"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="68dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:alpha="0"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/npArt"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_np_art"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/npApp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textColor="#B3FFFFFF"
+                android:textSize="11sp"
+                android:fontFamily="@string/font_regular"
+                android:letterSpacing="0.3"
+                android:textAllCaps="true"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/npTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:maxWidth="640dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textColor="#FFFFFFFF"
+                android:textSize="30sp"
+                android:fontFamily="@string/font_regular"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/npArtist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:maxWidth="640dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textColor="#CCFFFFFF"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_light" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/npPrev"
+                android:contentDescription="@string/np_previous"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_np_button"
+                android:src="@drawable/ic_np_prev"
+                android:tint="@color/np_button_tint"
+                android:focusable="true" />
+            <ImageView
+                android:id="@+id/npPlay"
+                android:contentDescription="@string/np_play_pause"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_np_button"
+                android:src="@drawable/ic_np_pause"
+                android:tint="@color/np_button_tint"
+                android:focusable="true" />
+            <ImageView
+                android:id="@+id/npNext"
+                android:contentDescription="@string/np_next"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:padding="10dp"
+                android:background="@drawable/bg_np_button"
+                android:src="@drawable/ic_np_next"
+                android:tint="@color/np_button_tint"
+                android:focusable="true" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/hero"
         android:layout_width="wrap_content"

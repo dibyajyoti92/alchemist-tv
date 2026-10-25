@@ -156,6 +156,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final java.util.Random greetingRandom = new java.util.Random();
     /** The greeting above the fixed hero text; null unless hero_text is set. */
     private TextView heroKicker;
+    /** Now Playing (Alchemist fork): the playing track's block in the hero's place while a session plays or is paused. */
+    private NowPlayingWatcher nowPlayingWatcher;
+    private View nowPlaying;
+    private ImageView npArt, npPlay;
+    private TextView npApp, npTitle, npArtist;
+    private View[] npButtons;
+    private boolean nowPlayingShown;
+    /** The dock's top edge in the root, as showHero last placed the hero; -1 before the first dock focus. */
+    private float heroDockTop = -1;
+    /** The dock position Up came from, where Down from a Now Playing button goes back to. */
+    private int nowPlayingReturn;
     /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
     private String heroLabel;
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
@@ -456,6 +467,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroGreetings = !heroText.isEmpty() && getResources().getBoolean(R.bool.hero_greetings);
         if (!heroText.isEmpty()) setUpHeroText();
         else if (!cfg.dockTitle) hero.setVisibility(View.GONE);
+        setUpNowPlaying();
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         greetingColor = greeting.getCurrentTextColor();
@@ -862,6 +874,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        if (nowPlayingWatcher != null) nowPlayingWatcher.start();
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1082,6 +1095,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onPause() {
         super.onPause();
+        if (nowPlayingWatcher != null) nowPlayingWatcher.stop();
         root.removeCallbacks(showIdleClock);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
@@ -1639,6 +1653,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     // ---- top shelf -------------------------------------------------------------------------------
 
     private void showHero(int position, float dockTopInRoot) {
+        heroDockTop = dockTopInRoot;
+        if (nowPlayingShown) {
+            // Music is playing: its block holds the hero's place until playback stops.
+            hero.animate().cancel();
+            hero.setAlpha(0f);
+            heroShown = false;
+            placeNowPlaying();
+            return;
+        }
         String label = adapter.labelAt(position);
         int color = adapter.ambientColorAt(position);
         // The fixed hero text sits right on the band, as in the fork's mockup; a name keeps its 26dp gap.
@@ -2226,6 +2249,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             if (position < COLUMNS) {
+                if (nowPlayingShown) {                     // music is playing: Up reaches its buttons
+                    nowPlayingReturn = position;
+                    firstVisible(npPlay).requestFocus();
+                    grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                    return true;
+                }
                 if (navHome == null) return false;         // dock row: let focus move to the top bar
                 navHome.requestFocus();
                 grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
@@ -3294,6 +3323,116 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
         pin.requestFocus();
+    }
+
+    /** Now Playing: the block's views, its buttons' keys and actions, and the session watcher. */
+    private void setUpNowPlaying() {
+        nowPlaying = findViewById(R.id.nowPlaying);
+        npArt = findViewById(R.id.npArt);
+        npArt.setClipToOutline(true);
+        npApp = findViewById(R.id.npApp);
+        npTitle = findViewById(R.id.npTitle);
+        npArtist = findViewById(R.id.npArtist);
+        npPlay = findViewById(R.id.npPlay);
+        npButtons = new View[]{findViewById(R.id.npPrev), npPlay, findViewById(R.id.npNext)};
+        nowPlayingWatcher = new NowPlayingWatcher(this, handler, this::onNowPlaying);
+        npButtons[0].setOnClickListener(v -> nowPlayingWatcher.previous());
+        npButtons[1].setOnClickListener(v -> nowPlayingWatcher.playPause());
+        npButtons[2].setOnClickListener(v -> nowPlayingWatcher.next());
+        View.OnKeyListener keys = (v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusTile(nowPlayingReturn);
+                v.playSoundEffect(SoundEffectConstants.NAVIGATION_DOWN);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (navHome == null) return false;
+                navHome.requestFocus();
+                v.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // Move between the visible buttons; the row's ends stay put, so focus never escapes.
+                int step = (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != rtlAppGrid ? 1 : -1;
+                for (int i = indexOf(npButtons, v) + step; i >= 0 && i < npButtons.length; i += step) {
+                    if (npButtons[i].getVisibility() == View.VISIBLE) {
+                        npButtons[i].requestFocus();
+                        return true;
+                    }
+                }
+                return true;
+            }
+            return false;
+        };
+        for (View b : npButtons) b.setOnKeyListener(keys);
+    }
+
+    private static int indexOf(View[] views, View v) {
+        for (int i = 0; i < views.length; i++) if (views[i] == v) return i;
+        return -1;
+    }
+
+    /** {@code preferred} when it is shown, else the first shown button (a session may offer play/pause only). */
+    private View firstVisible(View preferred) {
+        if (preferred.getVisibility() == View.VISIBLE) return preferred;
+        for (View b : npButtons) if (b.getVisibility() == View.VISIBLE) return b;
+        return preferred;
+    }
+
+    private void onNowPlaying(NowPlayingWatcher.Snapshot s) {
+        if (s == null) hideNowPlaying();
+        else showNowPlaying(s);
+    }
+
+    private void showNowPlaying(NowPlayingWatcher.Snapshot s) {
+        npApp.setText(s.appLabel);
+        npTitle.setText(s.title);
+        npArtist.setText(s.artist);
+        npArtist.setVisibility(s.artist.isEmpty() ? View.GONE : View.VISIBLE);
+        if (s.art != null) npArt.setImageBitmap(s.art);
+        else {
+            try {
+                npArt.setImageDrawable(getPackageManager().getApplicationIcon(s.pkg));
+            } catch (PackageManager.NameNotFoundException e) {
+                npArt.setImageDrawable(null);
+            }
+        }
+        npPlay.setImageResource(s.playing ? R.drawable.ic_np_pause : R.drawable.ic_np_play);
+        for (int i = 0; i < npButtons.length; i++) {
+            boolean show = s.buttons[i];
+            if (!show && npButtons[i].isFocused()) focusTile(nowPlayingReturn);
+            npButtons[i].setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (nowPlayingShown) return;   // already up: only the content changed
+        nowPlayingShown = true;
+        hero.animate().cancel();
+        hero.setAlpha(0f);
+        heroShown = false;
+        nowPlaying.setVisibility(View.VISIBLE);
+        nowPlaying.post(this::placeNowPlaying);
+        nowPlaying.animate().alpha(1f).setDuration(animations && !reducedMotion ? 300 : 0).start();
+    }
+
+    /** Like the hero: the block's bottom 14dp above the dock's top edge. */
+    private void placeNowPlaying() {
+        if (!nowPlayingShown || nowPlaying.getHeight() == 0) return;
+        float dockTop = heroDockTop > 0 ? heroDockTop : grid.getTop() + grid.getPaddingTop();
+        nowPlaying.setY(dockTop - 14 * density - nowPlaying.getHeight());
+    }
+
+    private void hideNowPlaying() {
+        if (!nowPlayingShown) return;
+        nowPlayingShown = false;
+        for (View b : npButtons) if (b.isFocused()) focusTile(nowPlayingReturn);
+        nowPlaying.animate().alpha(0f).setDuration(animations && !reducedMotion ? 250 : 0).withEndAction(() -> {
+            if (!nowPlayingShown) {
+                nowPlaying.setVisibility(View.GONE);
+                npArt.setImageDrawable(null);   // let the art bitmap go
+            }
+        }).start();
+        // The greeting comes back on the dock tile that has focus, as a dock move would show it.
+        if (dockRow && heroDockTop > 0 && lastFocused < COLUMNS) showHero(lastFocused, heroDockTop);
     }
 
     /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */

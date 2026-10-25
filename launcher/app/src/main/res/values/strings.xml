@@ -164,6 +164,10 @@
     <string name="source_fetch_failed" translatable="false">No new wallpapers right now</string>
     <string name="source_nsfw_off" translatable="false">NSFW: off</string>
     <string name="source_nsfw_on" translatable="false">NSFW: on</string>
+    <!-- Now Playing (Alchemist fork): the transport buttons' spoken names; English only like the rest of the fork. -->
+    <string name="np_previous" translatable="false">Previous track</string>
+    <string name="np_play_pause" translatable="false">Play or pause</string>
+    <string name="np_next" translatable="false">Next track</string>
     <string name="nsfw_pin_title" translatable="false">Enter PIN</string>
     <string name="nsfw_wrong_pin" translatable="false">Wrong PIN</string>
     <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->
