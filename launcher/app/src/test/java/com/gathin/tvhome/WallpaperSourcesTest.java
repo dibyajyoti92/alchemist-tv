@@ -83,4 +83,50 @@ public class WallpaperSourcesTest {
         assertTrue(WallpaperSources.filter(files(wn), null, WallpaperSources.BOTH, false).isEmpty());
         assertEquals(Arrays.asList(TM, WH, wn), names(WallpaperSources.filter(files(TM, WH, wn), null, WallpaperSources.BOTH, true)));
     }
+
+    private static final String SP = "sp-netflix-tv-66732.jpg";
+
+    @Test
+    public void contentPlaysOnlyCards() {
+        assertTrue(WallpaperSources.accepts(SP, WallpaperSources.CONTENT, false));
+        assertFalse(WallpaperSources.accepts(WH, WallpaperSources.CONTENT, false));
+        assertFalse(WallpaperSources.accepts(TM, WallpaperSources.CONTENT, false));
+        assertFalse(WallpaperSources.accepts(SP, WallpaperSources.BOTH, false));
+        assertFalse(WallpaperSources.accepts(SP, WallpaperSources.WALLHAVEN, true));
+        assertEquals(Arrays.asList(SP), names(WallpaperSources.filter(files(TM, SP, WH), null, WallpaperSources.CONTENT)));
+    }
+
+    @Test
+    public void cardsNeverStandInForTheme() {
+        // Under another source sp- files are synced, so they never count as the theme's own pictures.
+        assertEquals(Arrays.asList("001.jpg"),
+                names(WallpaperSources.filter(files("001.jpg", SP), null, WallpaperSources.WALLHAVEN)));
+    }
+
+    @Test
+    public void contentWithNoCardsFallsBackToFeeds() {
+        File single = new File("/theme/wallpaper.jpg");
+        assertEquals(Arrays.asList(TM, WH),
+                names(WallpaperSources.filter(files("001.jpg", TM, WH), single, WallpaperSources.CONTENT)));
+    }
+
+    @Test
+    public void nsfwNeverPlaysUnderContent() {
+        String wn = "wn-abc123.jpg";
+        assertFalse(WallpaperSources.accepts(wn, WallpaperSources.CONTENT, true));
+        assertEquals(Arrays.asList(TM, WH),
+                names(WallpaperSources.filter(files(TM, WH, wn), null, WallpaperSources.CONTENT, true)));
+    }
+
+    @Test
+    public void cardsListsOnlySpFiles() {
+        assertEquals(Arrays.asList(SP), names(WallpaperSources.cards(files(TM, SP, WH, "001.jpg"))));
+    }
+
+    @Test
+    public void contentIsValid() {
+        assertTrue(WallpaperSources.valid(WallpaperSources.CONTENT));
+        assertTrue(WallpaperSources.wantsTastemaker(WallpaperSources.CONTENT));
+        assertTrue(WallpaperSources.wantsWallhaven(WallpaperSources.CONTENT));
+    }
 }

@@ -13,13 +13,15 @@ import java.util.List;
  */
 final class WallpaperSources {
     static final String TASTEMAKER = "tastemaker", WALLHAVEN = "wallhaven", BOTH = "both";
-    private static final String PREFS = "wallpaper_rotation", KEY = "source", NSFW_KEY = "nsfw";
+    /** Spotlight: only content cards ({@code sp-} files). */
+    static final String CONTENT = "content";
+    private static final String PREFS = "wallpaper_rotation", KEY = "source", NSFW_KEY = "nsfw", MIX_KEY = "mix";
     private static final String NSFW_PREFIX = Wallhaven.Kind.NSFW.prefix;
 
     private WallpaperSources() { }
 
     static boolean valid(String source) {
-        return TASTEMAKER.equals(source) || WALLHAVEN.equals(source) || BOTH.equals(source);
+        return TASTEMAKER.equals(source) || WALLHAVEN.equals(source) || BOTH.equals(source) || CONTENT.equals(source);
     }
 
     static boolean wantsTastemaker(String source) {
@@ -37,6 +39,8 @@ final class WallpaperSources {
 
     /** As above; NSFW Wallhaven pictures (wn-) play only with {@code nsfw} on and a source that plays Wallhaven. */
     static boolean accepts(String fileName, String source, boolean nsfw) {
+        if (CONTENT.equals(source)) return fileName.startsWith(Spotlight.PREFIX);
+        if (fileName.startsWith(Spotlight.PREFIX)) return false;   // cards play under Content only or mixed in
         if (fileName.startsWith(NSFW_PREFIX)) return nsfw && wantsWallhaven(source);
         boolean tm = fileName.startsWith("tm-"), wh = fileName.startsWith(Wallhaven.PREFIX);
         if (TASTEMAKER.equals(source)) return tm;
@@ -45,7 +49,8 @@ final class WallpaperSources {
     }
 
     private static boolean synced(String name) {
-        return name.startsWith("tm-") || name.startsWith(Wallhaven.PREFIX) || name.startsWith(NSFW_PREFIX);
+        return name.startsWith("tm-") || name.startsWith(Wallhaven.PREFIX) || name.startsWith(NSFW_PREFIX)
+                || name.startsWith(Spotlight.PREFIX);
     }
 
     /**
@@ -58,6 +63,8 @@ final class WallpaperSources {
     }
 
     static List<File> filter(List<File> all, File single, String source, boolean nsfw) {
+        // Content only with no card cached yet plays the Tastemaker/Wallhaven pictures, never NSFW ones.
+        if (CONTENT.equals(source) && cards(all).isEmpty()) return filter(all, single, BOTH, false);
         List<File> feed = new ArrayList<>(), theme = new ArrayList<>();
         for (File file : all) {
             String name = file.getName();
@@ -98,6 +105,27 @@ final class WallpaperSources {
 
     static void saveNsfw(Context ctx, boolean on) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(NSFW_KEY, on).apply();
+    }
+
+    /** The {@code sp-} files: the cards the mixed mode slips into the rotation. */
+    static List<File> cards(List<File> all) {
+        List<File> cards = new ArrayList<>();
+        for (File file : all) if (file.getName().startsWith(Spotlight.PREFIX)) cards.add(file);
+        return cards;
+    }
+
+    /** "Content cards: on": with any source but Content only, every third picture is a card. */
+    static boolean mix(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(MIX_KEY, false);
+    }
+
+    static void saveMix(Context ctx, boolean on) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(MIX_KEY, on).apply();
+    }
+
+    /** Spotlight plays at all: Content only chosen, or cards mixed in. */
+    static boolean spotlightOn(Context ctx) {
+        return CONTENT.equals(chosen(ctx)) || mix(ctx);
     }
 
     static void save(Context ctx, String source) {
