@@ -156,4 +156,20 @@ public class WallpaperRotationTest {
         for (int i = 0; i < out.length; i++) out[i] = files.get(i).getName();
         return Arrays.asList(out);
     }
+
+    @Test
+    public void listsEveryFeedWithSpotlightCards() throws IOException {
+        File dir = Files.createTempDirectory("walls").toFile();
+        String[][] feeds = {{"sp-netflix-tv-", "20"}, {"tm-", "100"}, {"wh-", "30"}, {"wn-", "70"}};
+        for (String[] feed : feeds) {
+            for (int i = 0; i < Integer.parseInt(feed[1]); i++) {
+                try (FileOutputStream out = new FileOutputStream(new File(dir, feed[0] + i + ".jpg"))) {
+                    out.write(1);
+                }
+            }
+        }
+        List<File> images = WallpaperRotation.images(dir);
+        assertEquals(220, images.size());
+        assertTrue(images.get(images.size() - 1).getName().startsWith("wn-"));
+    }
 }

@@ -29,8 +29,9 @@ final class WallpaperRotation {
                     && (name.endsWith(".jpg") || name.endsWith(".jpeg")
                     || name.endsWith(".png") || name.endsWith(".webp"))) {
                 result.add(entry);
-                // Room for tastemaker_sync's 100 and Wallhaven's 30 (sorted after tm-) plus a theme's own.
-                if (result.size() == 150) break;
+                // Room for Spotlight's 20 cards (sp-, sorted first), tastemaker_sync's 100, Wallhaven's 30 and its 70
+                // NSFW pictures, so no feed is cut off by the ones sorted before it.
+                if (result.size() == 220) break;
             }
         }
         return result;

@@ -105,6 +105,15 @@ public class SpotlightTest {
     }
 
     @Test
+    public void kickerDropsTheRepeatedAppName() {
+        assertEquals("POPULAR", Spotlight.kicker(netflix()));
+        assertEquals("NEW FROM VERITASIUM", Spotlight.kicker(youtube()));
+        Spotlight.Card prime = new Spotlight.Card("sp-prime-movie-1.jpg", Spotlight.Source.PRIME, "NEW ON PRIME VIDEO",
+                "Film", "", "", null, "", 0, "a", 1);
+        assertEquals("NEW", Spotlight.kicker(prime));
+    }
+
+    @Test
     public void sourcesLookUpByKey() {
         assertEquals(Spotlight.Source.PRIME, Spotlight.Source.byKey("prime"));
         assertNull(Spotlight.Source.byKey("hulu"));

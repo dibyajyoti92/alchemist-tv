@@ -156,6 +156,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final java.util.Random greetingRandom = new java.util.Random();
     /** The greeting above the fixed hero text; null unless hero_text is set. */
     private TextView heroKicker;
+    /** Spotlight (Alchemist fork): the card on screen as the wallpaper, or null; its block replaces the hero. */
+    private Spotlight.Card spotlightCard;
+    private View spotlight, spotlightScrim;
+    private TextView spotlightLabel, spotlightTitle, spotlightMeta, spotlightSynopsis, spotlightWatch;
+    /** The dock's top edge in the root, as showHero last placed the hero; -1 before the first dock focus. */
+    private float heroDockTop = -1;
+    /** The dock position Up came from, where Down from Watch goes back to. */
+    private int spotlightReturn;
     /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
     private String heroLabel;
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
@@ -450,6 +458,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroGreetings = !heroText.isEmpty() && getResources().getBoolean(R.bool.hero_greetings);
         if (!heroText.isEmpty()) setUpHeroText();
         else if (!cfg.dockTitle) hero.setVisibility(View.GONE);
+        setUpSpotlight();
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         greetingColor = greeting.getCurrentTextColor();
@@ -1633,6 +1642,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     // ---- top shelf -------------------------------------------------------------------------------
 
     private void showHero(int position, float dockTopInRoot) {
+        heroDockTop = dockTopInRoot;
+        if (spotlightCard != null) {
+            // A content card is the wallpaper: its block holds the hero's place until the next picture.
+            hero.animate().cancel();
+            hero.setAlpha(0f);
+            heroShown = false;
+            placeSpotlight();
+            return;
+        }
         String label = adapter.labelAt(position);
         int color = adapter.ambientColorAt(position);
         // The fixed hero text sits right on the band, as in the fork's mockup; a name keeps its 26dp gap.
@@ -2220,6 +2238,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             if (position < COLUMNS) {
+                if (spotlightCard != null) {               // a content card is up: Up reaches its Watch button
+                    spotlightReturn = position;
+                    spotlightWatch.requestFocus();
+                    grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                    return true;
+                }
                 if (navHome == null) return false;         // dock row: let focus move to the top bar
                 navHome.requestFocus();
                 grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
@@ -3285,6 +3309,109 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
         pin.requestFocus();
+    }
+
+    /** Spotlight: the views, the Watch button's keys and action, and the player's hook for each new picture. */
+    private void setUpSpotlight() {
+        spotlight = findViewById(R.id.spotlight);
+        spotlightScrim = findViewById(R.id.spotlightScrim);
+        spotlightLabel = findViewById(R.id.spotlightLabel);
+        spotlightTitle = findViewById(R.id.spotlightTitle);
+        spotlightMeta = findViewById(R.id.spotlightMeta);
+        spotlightSynopsis = findViewById(R.id.spotlightSynopsis);
+        spotlightWatch = findViewById(R.id.spotlightWatch);
+        spotlightWatch.setOnClickListener(v -> watchSpotlight());
+        // While Watch has focus the picture under it stays, so the button never changes under the press.
+        spotlightWatch.setOnFocusChangeListener((v, hasFocus) -> wallpaperPlayer.setHeld(hasFocus));
+        spotlightWatch.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusTile(spotlightReturn);
+                v.playSoundEffect(SoundEffectConstants.NAVIGATION_DOWN);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (navHome == null) return false;
+                navHome.requestFocus();
+                v.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+        });
+        wallpaperPlayer.setOnShown(this::onWallpaperShown);
+    }
+
+    /** The player put {@code file} on screen: a card shows its block, anything else brings the hero back. */
+    private void onWallpaperShown(String file) {
+        Spotlight.Card card = null;
+        File dir = file.startsWith(Spotlight.PREFIX) ? Config.dir(this) : null;
+        if (dir != null) {
+            for (Spotlight.Card c : Spotlight.read(new File(dir, ThemeFiles.WALLPAPERS))) if (c.file.equals(file)) card = c;
+        }
+        if (card != null) showSpotlight(card);
+        else hideSpotlight();
+    }
+
+    private void showSpotlight(Spotlight.Card card) {
+        spotlightCard = card;
+        String app = card.source.app.toUpperCase(Locale.ROOT);
+        SpannableString label = new SpannableString(app + "  ·  " + Spotlight.kicker(card));
+        label.setSpan(new ForegroundColorSpan(card.source.color), 0, app.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        spotlightLabel.setText(label);
+        spotlightTitle.setText(card.title);
+        String meta = Spotlight.metaLine(card, System.currentTimeMillis());
+        spotlightMeta.setText(meta);
+        spotlightMeta.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
+        spotlightSynopsis.setText(card.synopsis);
+        spotlightSynopsis.setVisibility(card.synopsis.isEmpty() ? View.GONE : View.VISIBLE);
+        spotlightWatch.setText(getString(R.string.spotlight_watch, card.source.app));
+        hero.animate().cancel();
+        hero.setAlpha(0f);
+        heroShown = false;
+        spotlight.setVisibility(View.VISIBLE);
+        spotlightScrim.setVisibility(View.VISIBLE);
+        spotlight.post(this::placeSpotlight);
+        long fade = animations && !reducedMotion ? 300 : 0;
+        spotlight.animate().alpha(1f).setDuration(fade).start();
+        spotlightScrim.animate().alpha(1f).setDuration(fade).start();
+    }
+
+    /** Like the hero: the block's bottom 14dp above the dock's top edge. */
+    private void placeSpotlight() {
+        if (spotlightCard == null || spotlight.getHeight() == 0) return;
+        float dockTop = heroDockTop > 0 ? heroDockTop : grid.getTop() + grid.getPaddingTop();
+        spotlight.setY(dockTop - 14 * density - spotlight.getHeight());
+    }
+
+    private void hideSpotlight() {
+        if (spotlightCard == null) return;
+        spotlightCard = null;
+        if (spotlightWatch.isFocused()) focusTile(spotlightReturn);
+        long fade = animations && !reducedMotion ? 250 : 0;
+        spotlight.animate().alpha(0f).setDuration(fade).withEndAction(() -> {
+            if (spotlightCard == null) spotlight.setVisibility(View.GONE);
+        }).start();
+        spotlightScrim.animate().alpha(0f).setDuration(fade).withEndAction(() -> {
+            if (spotlightCard == null) spotlightScrim.setVisibility(View.GONE);
+        }).start();
+        // The greeting comes back on the dock tile that has focus, as a dock move would show it.
+        if (dockRow && heroDockTop > 0 && lastFocused < COLUMNS) showHero(lastFocused, heroDockTop);
+    }
+
+    /** Watch: the title or video in its app, else the app itself; a missing app gets a toast, Home stays. */
+    private void watchSpotlight() {
+        Spotlight.Card card = spotlightCard;
+        if (card == null) return;
+        Intent intent = SpotlightLinks.intent(getPackageManager(), card);
+        if (intent != null) {
+            try {
+                startActivity(intent);
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // fall through to the toast
+            }
+        }
+        Toast.makeText(this, getString(R.string.spotlight_missing, card.source.app), Toast.LENGTH_SHORT).show();
     }
 
     /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */

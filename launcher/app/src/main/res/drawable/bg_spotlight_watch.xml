@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotlight's Watch button: resting glass like the switch-row pills; focused, solid white with dark text
+     (color/spotlight_watch_text), as in mockup A. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="17dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#26FFFFFF" />
+            <stroke android:width="0.5dp" android:color="#59FFFFFF" />
+            <corners android:radius="17dp" />
+        </shape>
+    </item>
+</selector>

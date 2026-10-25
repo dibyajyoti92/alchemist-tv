@@ -67,6 +67,10 @@ final class WallpaperPlayer {
     private boolean active;
     private boolean closed;
     private boolean loading;
+    /** Spotlight: Home's Watch button has focus, so the picture under it stays put. */
+    private boolean held;
+    /** Spotlight: told the file name each time a picture appears, so Home can show or hide a card's hero block. */
+    private java.util.function.Consumer<String> onShown;
     private String displayed = "";
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
@@ -130,6 +134,7 @@ final class WallpaperPlayer {
         String previous = preferences.getString("image", "");
         List<File> playable = playable();
         File first = WallpaperRotation.find(playable, previous);
+        if (first == null) first = shownCard(previous);
         if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
         while (first != null) {
             Bitmap bitmap = decode(first);
@@ -178,13 +183,14 @@ final class WallpaperPlayer {
     }
 
     void update() {
-        if (!active || closed || loading) return;
+        if (!active || closed || loading || held) return;
         if (WallpaperRotation.due(preferences.getLong("changed", 0), System.currentTimeMillis(), interval)) rescan();
         if (files.isEmpty()) return;
         String previous = preferences.getString("image", "");
         // A picture outside the time of day's group (the group changed) is replaced at once, not after the interval.
         List<File> playable = playable();
         File selected = WallpaperRotation.find(playable, previous);
+        if (selected == null) selected = shownCard(previous);   // a mixed-in card plays out its turn
         long changed = preferences.getLong("changed", 0);
         if (selected == null || WallpaperRotation.due(changed, System.currentTimeMillis(), interval)) {
             selected = pickFresh(playable, previous);
@@ -211,8 +217,40 @@ final class WallpaperPlayer {
         topUp();
     }
 
+    /** Spotlight's mixed mode: cards slip into another source's rotation (Content only plays them as its feed). */
+    private boolean mixing() {
+        return WallpaperSources.mix(context) && !WallpaperSources.CONTENT.equals(WallpaperSources.effective(context));
+    }
+
+    /** The mixed-in card named {@code name}, while mixing is on and it is still on disk; else null. */
+    private File shownCard(String name) {
+        return mixing() ? WallpaperRotation.find(WallpaperSources.cards(all), name) : null;
+    }
+
+    /** Home's hook for Spotlight; called at once for the picture already on screen. */
+    void setOnShown(java.util.function.Consumer<String> listener) {
+        onShown = listener;
+        if (listener != null && !displayed.isEmpty()) listener.accept(displayed);
+    }
+
+    /** While held (Watch focused) the rotation waits; a refresh press still changes the picture. */
+    void setHeld(boolean held) {
+        this.held = held;
+    }
+
     /** Shuffle plays every picture once before any repeats (WallpaperMemory); sequential order is unchanged. */
     private File pickFresh(List<File> playable, String current) {
+        if (mixing()) {
+            List<File> cards = WallpaperSources.cards(all);
+            if (!cards.isEmpty()) {
+                int since = preferences.getInt("mix_count", 0);
+                if (Spotlight.cardTurn(since)) {
+                    preferences.edit().putInt("mix_count", 0).apply();
+                    return WallpaperRotation.pick(cards, current, WallpaperRotation.ORDER_SHUFFLE, random);
+                }
+                preferences.edit().putInt("mix_count", since + 1).apply();
+            }
+        }
         if (!WallpaperRotation.ORDER_SHUFFLE.equals(order)) return WallpaperRotation.pick(playable, current, order, random);
         List<String> names = new ArrayList<>();
         for (File file : playable) names.add(file.getName());
@@ -303,6 +341,7 @@ final class WallpaperPlayer {
                 shownAt = android.os.SystemClock.elapsedRealtime();
                 if (seen.add(displayed)) WallpaperMemory.saveSeen(context, seen);
                 showCaption(true);
+                if (onShown != null) onShown.accept(displayed);
                 if (save) {
                     preferences.edit().putString("image", displayed)
                             .putLong("changed", System.currentTimeMillis()).apply();

@@ -100,6 +100,12 @@ final class Spotlight {
         return c.source == Source.YOUTUBE ? c.channel + " · " + ageText(c.published, nowMs) : c.meta;
     }
 
+    /** The hero's top line after the app's name: "POPULAR ON NETFLIX" reads "NETFLIX · POPULAR" on screen. */
+    static String kicker(Card c) {
+        String suffix = " ON " + c.source.app.toUpperCase(java.util.Locale.ROOT);
+        return c.label.endsWith(suffix) ? c.label.substring(0, c.label.length() - suffix.length()) : c.label;
+    }
+
     static String toJson(List<Card> cards) {
         try {
             JSONArray list = new JSONArray();

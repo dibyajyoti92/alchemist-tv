@@ -103,6 +103,94 @@
         android:visibility="gone"
         android:importantForAccessibility="no" />
 
+    <!-- Spotlight (Alchemist fork): darkens the left and the bottom while a content card is the wallpaper, so its
+         text stays readable on bright art. -->
+    <View
+        android:id="@+id/spotlightScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_spotlight_scrim"
+        android:alpha="0"
+        android:visibility="gone"
+        android:importantForAccessibility="no" />
+
+    <!-- Spotlight: a content card's label, title, meta, synopsis and Watch button, in the greeting's place and
+         positioned above the dock in code (mockup A, work/mockup/spotlight-layouts.html). -->
+    <LinearLayout
+        android:id="@+id/spotlight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="68dp"
+        android:orientation="vertical"
+        android:alpha="0"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/spotlightLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:singleLine="true"
+            android:textColor="#D9FFFFFF"
+            android:textSize="11sp"
+            android:fontFamily="@string/font_regular"
+            android:letterSpacing="0.28"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/spotlightTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxWidth="760dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#FFFFFFFF"
+            android:textSize="46sp"
+            android:fontFamily="@string/font_regular"
+            android:textStyle="bold"
+            android:letterSpacing="-0.01"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/spotlightMeta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:singleLine="true"
+            android:textColor="#D9FFFFFF"
+            android:textSize="13sp"
+            android:fontFamily="@string/font_light" />
+
+        <TextView
+            android:id="@+id/spotlightSynopsis"
+            android:layout_width="430dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.15"
+            android:textColor="#CCFFFFFF"
+            android:textSize="12sp"
+            android:fontFamily="@string/font_light" />
+
+        <TextView
+            android:id="@+id/spotlightWatch"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:background="@drawable/bg_spotlight_watch"
+            android:focusable="true"
+            android:singleLine="true"
+            android:textColor="@color/spotlight_watch_text"
+            android:textSize="13sp"
+            android:fontFamily="@string/font_regular"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Top shelf: the focused dock app's name, positioned above the dock in code. -->
     <LinearLayout
         android:id="@+id/hero"

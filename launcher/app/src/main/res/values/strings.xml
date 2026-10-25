@@ -164,6 +164,9 @@
     <string name="source_fetch_failed" translatable="false">No new wallpapers right now</string>
     <string name="source_nsfw_off" translatable="false">NSFW: off</string>
     <string name="source_nsfw_on" translatable="false">NSFW: on</string>
+    <!-- Spotlight (Alchemist fork): content cards as wallpapers; English only like the rest of the fork. -->
+    <string name="spotlight_watch" translatable="false">▶  Watch on %1$s</string>
+    <string name="spotlight_missing" translatable="false">%1$s isn\'t installed</string>
     <string name="nsfw_pin_title" translatable="false">Enter PIN</string>
     <string name="nsfw_wrong_pin" translatable="false">Wrong PIN</string>
     <!-- switch_row (Alchemist fork): the label before the input pills; English only like the rest of the fork. -->
