@@ -43,4 +43,10 @@ public class AmbientTest {
         assertFalse(Ambient.mayStart(true, false, false));
         assertFalse(Ambient.mayStart(true, true, true));
     }
+
+    @Test
+    public void overlayFitsTheScreenAtItsFurthestDrift() {
+        // The Q1 is 1920 px at density 2: 960 dp wide. The widest line (the track) must end inside it.
+        assertTrue(Ambient.MARGIN_DP + Ambient.ROOM_X_DP + Ambient.LINE_MAX_DP <= 960 - Ambient.MARGIN_DP);
+    }
 }

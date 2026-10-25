@@ -7,6 +7,9 @@ import java.util.Random;
  * and when it may start. No Android types beyond KeyEvent's int constants, so it is tested on the JVM.
  */
 final class Ambient {
+    /** The overlay's margin from the screen's edges, how far it may drift, and its widest line (all dp). */
+    static final int MARGIN_DP = 64, ROOM_X_DP = 240, ROOM_Y_DP = 120, LINE_MAX_DP = 560;
+
     private Ambient() { }
 
     /** A spot inside {@code [0, roomX] × [0, roomY]}; no room means the corner. Moved every minute against burn-in. */

@@ -623,7 +623,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:maxWidth="720dp"
+                android:maxWidth="560dp"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="#D9FFFFFF"

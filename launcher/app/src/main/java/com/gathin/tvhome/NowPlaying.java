@@ -24,8 +24,31 @@ final class NowPlaying {
         }
     }
 
+    /**
+     * Playing, or between two moments of playing (buffering, skipping, seeking, connecting), so the card neither
+     * blinks out nor drops focus when ⏭ is pressed.
+     */
     static boolean playing(int state) {
-        return state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING;
+        switch (state) {
+            case PlaybackState.STATE_PLAYING:
+            case PlaybackState.STATE_BUFFERING:
+            case PlaybackState.STATE_CONNECTING:
+            case PlaybackState.STATE_FAST_FORWARDING:
+            case PlaybackState.STATE_REWINDING:
+            case PlaybackState.STATE_SKIPPING_TO_NEXT:
+            case PlaybackState.STATE_SKIPPING_TO_PREVIOUS:
+            case PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** The button Up from the dock lands on: {@code preferred} when shown, else the first shown, else -1 (none). */
+    static int firstShown(boolean[] buttons, int preferred) {
+        if (buttons[preferred]) return preferred;
+        for (int i = 0; i < buttons.length; i++) if (buttons[i]) return i;
+        return -1;
     }
 
     /**

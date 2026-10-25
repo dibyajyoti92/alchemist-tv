@@ -341,10 +341,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             buildSwitchRow();
         }
 
-        /** A device on an input turned on or went to standby: the switch row's live dots follow at once. */
+        /**
+         * A device on an input turned on or went to standby: only the live dots change, in place, so focus stays on
+         * the pill it is on (a rebuild would move it to the first pill).
+         */
         @Override
         public void onInputStateChanged(String inputId, int state) {
-            buildSwitchRow();
+            updateLiveDots();
         }
     };
     /** Listens for any VPN coming up or going down, even one this app's traffic is excluded from. */
@@ -2266,9 +2269,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             if (position < COLUMNS) {
-                if (nowPlayingShown) {                     // music is playing: Up reaches its buttons
+                int button = nowPlayingShown ? NowPlaying.firstShown(shownButtons(), 1) : -1;
+                if (button >= 0) {                         // music is playing: Up reaches its buttons
                     nowPlayingReturn = position;
-                    firstVisible(npPlay).requestFocus();
+                    npButtons[button].requestFocus();
                     grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
                     return true;
                 }
@@ -2758,6 +2762,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
     }
 
+    /** The switch row's live dots from the TV's current input states (the Sony guard included), without a rebuild. */
+    private void updateLiveDots() {
+        TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+        if (tim == null || switchRow == null) return;
+        Map<String, Integer> states = new HashMap<>();
+        forEachListedInput(tim, (input, port, hdmi, cec, custom, state) -> states.put(input.getId(), state));
+        for (View pill : switchPills) {
+            Object id = pill.getTag(R.id.pillIcon);
+            if (id == null) continue;
+            Integer state = states.get(id);
+            ((ImageView) pill.findViewById(R.id.pillIcon)).setForeground(
+                    state != null && SwitchRow.live(state) ? getDrawable(R.drawable.pill_live_dot) : null);
+        }
+    }
+
     /** switch_row: a pill for each input named in Settings > Inputs (the first three, in the Inputs menu's order),
      *  then Live TV. Rebuilt on resume and when inputs come and go, as a name can change while Home is away. */
     private void buildSwitchRow() {
@@ -2774,7 +2793,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (given == null || given.toString().trim().isEmpty() || given.toString().equals(port)) return;
                 String name = given.toString();
                 String id = input.getId();
-                named.add(switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, state, () -> openInput(id)));
+                View pill = switchPill(SwitchRow.iconFor(name), SwitchRow.pillText(name), port, state, () -> openInput(id));
+                pill.setTag(R.id.pillIcon, id);   // the input it opens, for updateLiveDots
+                named.add(pill);
             });
         }
         switchPills.addAll(SwitchRow.firstNamed(named, 3));
@@ -3390,11 +3411,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return -1;
     }
 
-    /** {@code preferred} when it is shown, else the first shown button (a session may offer play/pause only). */
-    private View firstVisible(View preferred) {
-        if (preferred.getVisibility() == View.VISIBLE) return preferred;
-        for (View b : npButtons) if (b.getVisibility() == View.VISIBLE) return b;
-        return preferred;
+    /** Which transport buttons are on screen (a session may offer play/pause only, or none). */
+    private boolean[] shownButtons() {
+        boolean[] shown = new boolean[npButtons.length];
+        for (int i = 0; i < npButtons.length; i++) shown[i] = npButtons[i].getVisibility() == View.VISIBLE;
+        return shown;
     }
 
     private void onNowPlaying(NowPlayingWatcher.Snapshot s) {
@@ -3459,6 +3480,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambientImage = findViewById(R.id.ambientImage);
         ambientWeather = findViewById(R.id.ambientWeather);
         ambientTrack = findViewById(R.id.ambientTrack);
+        // One width for both layouts' track and weather lines, so the furthest drift still ends on screen (AmbientTest).
+        ambientTrack.setMaxWidth((int) (Ambient.LINE_MAX_DP * density));
+        ambientWeather.setMaxWidth((int) (Ambient.LINE_MAX_DP * density));
         wallpaperPlayer.setOnPicture(() -> {
             if (ambientIdle) ambientImage.setImageBitmap(wallpaperPlayer.currentBitmap());
         });
@@ -3493,7 +3517,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         NowPlayingWatcher.Snapshot playing = nowPlayingWatcher == null ? null : nowPlayingWatcher.current();
         ambientTrack.setText(playing == null ? "" : NowPlaying.line(playing.title, playing.artist));
         ambientTrack.setVisibility(playing == null ? View.GONE : View.VISIBLE);
-        int[] spot = Ambient.offset(ambientRandom, (int) (240 * density), (int) (120 * density));
+        int[] spot = Ambient.offset(ambientRandom, (int) (Ambient.ROOM_X_DP * density), (int) (Ambient.ROOM_Y_DP * density));
         float x = (rtlAppGrid ? -1 : 1) * spot[0], y = -spot[1];
         if (fade && animations && !reducedMotion) {
             ambientOverlay.animate().alpha(0f).setDuration(400).withEndAction(() -> {

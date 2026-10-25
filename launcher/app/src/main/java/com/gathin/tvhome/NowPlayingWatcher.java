@@ -49,6 +49,8 @@ final class NowPlayingWatcher {
     private final ComponentName listener;
     private MediaSessionManager sessions;
     private MediaController chosen;
+    /** Every active session is watched, not only the one shown: one that starts playing must take over at once. */
+    private final java.util.Map<android.media.session.MediaSession.Token, MediaController> watched = new java.util.HashMap<>();
     private Snapshot current;
     private boolean started;
 
@@ -85,7 +87,8 @@ final class NowPlayingWatcher {
         if (!started) return;
         started = false;
         sessions.removeOnActiveSessionsChangedListener(sessionsChanged);
-        if (chosen != null) chosen.unregisterCallback(callback);
+        for (MediaController c : watched.values()) c.unregisterCallback(callback);
+        watched.clear();
         chosen = null;
         publish(null);
     }
@@ -126,14 +129,31 @@ final class NowPlayingWatcher {
             list.add(new NowPlaying.Session(c.getPackageName(), state == null ? PlaybackState.STATE_NONE : state.getState(),
                     !text(c.getMetadata(), MediaMetadata.METADATA_KEY_TITLE).isEmpty()));
         }
+        watch(controllers);
         int index = NowPlaying.choose(list, context.getPackageName());
-        MediaController next = index < 0 ? null : controllers.get(index);
-        if (chosen == null || next == null || !chosen.getSessionToken().equals(next.getSessionToken())) {
-            if (chosen != null) chosen.unregisterCallback(callback);
-            chosen = next;
-            if (chosen != null) chosen.registerCallback(callback, handler);
-        }
+        chosen = index < 0 ? null : controllers.get(index);
         publish(chosen == null ? null : snapshot(chosen));
+    }
+
+    /** Callbacks on exactly the active sessions: new ones registered, gone ones released. */
+    private void watch(List<MediaController> controllers) {
+        java.util.Set<android.media.session.MediaSession.Token> now = new java.util.HashSet<>();
+        for (MediaController c : controllers) {
+            now.add(c.getSessionToken());
+            if (!watched.containsKey(c.getSessionToken())) {
+                c.registerCallback(callback, handler);
+                watched.put(c.getSessionToken(), c);
+            }
+        }
+        java.util.Iterator<java.util.Map.Entry<android.media.session.MediaSession.Token, MediaController>> it =
+                watched.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<android.media.session.MediaSession.Token, MediaController> e = it.next();
+            if (!now.contains(e.getKey())) {
+                e.getValue().unregisterCallback(callback);
+                it.remove();
+            }
+        }
     }
 
     private Snapshot snapshot(MediaController c) {

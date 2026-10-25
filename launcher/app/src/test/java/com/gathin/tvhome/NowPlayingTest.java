@@ -65,4 +65,23 @@ public class NowPlayingTest {
         assertEquals("♪ Blinding Lights", NowPlaying.line("Blinding Lights", ""));
         assertEquals("♪ Blinding Lights", NowPlaying.line("Blinding Lights", null));
     }
+
+    @Test
+    public void inBetweenStatesKeepTheCard() {
+        // Skipping, seeking or connecting between tracks counts as playing, so the card never blinks out on ⏭.
+        for (int state : new int[]{PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+                PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM, PlaybackState.STATE_FAST_FORWARDING,
+                PlaybackState.STATE_REWINDING, PlaybackState.STATE_CONNECTING}) {
+            assertTrue("state " + state, NowPlaying.playing(state));
+            assertEquals(0, NowPlaying.choose(Arrays.asList(s("a", state)), "own"));
+        }
+    }
+
+    @Test
+    public void firstShownButton() {
+        assertEquals(1, NowPlaying.firstShown(new boolean[]{true, true, true}, 1));
+        assertEquals(0, NowPlaying.firstShown(new boolean[]{true, false, true}, 1));
+        assertEquals(2, NowPlaying.firstShown(new boolean[]{false, false, true}, 1));
+        assertEquals(-1, NowPlaying.firstShown(new boolean[]{false, false, false}, 1));
+    }
 }
