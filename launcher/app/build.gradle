@@ -22,6 +22,10 @@ android {
         resValue 'string', 'wallhaven_key', localProps.getProperty('wallhaven.key', '').trim()
         // Alchemist fork: the PIN that unlocks the NSFW Wallhaven mode, also only in local.properties (nsfw.pin=...).
         resValue 'string', 'nsfw_pin', localProps.getProperty('nsfw.pin', '').trim()
+        // Alchemist fork: Spotlight's TMDB key and YouTube OAuth client, also only in local.properties.
+        resValue 'string', 'tmdb_key', localProps.getProperty('tmdb.key', '').trim()
+        resValue 'string', 'youtube_client_id', localProps.getProperty('youtube.client_id', '').trim()
+        resValue 'string', 'youtube_client_secret', localProps.getProperty('youtube.client_secret', '').trim()
     }
 
     buildTypes {
