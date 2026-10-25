@@ -67,6 +67,7 @@ final class WallpaperPlayer {
     private boolean active;
     private boolean closed;
     private boolean loading;
+    private Runnable onPicture;
     private String displayed = "";
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
@@ -388,7 +389,19 @@ final class WallpaperPlayer {
         Bitmap old = current;
         current = bitmap;
         image.setImageBitmap(bitmap);
+        // Told before the old picture is recycled, so a copy of the view (ambient idle) moves to the new one in time.
+        if (onPicture != null) onPicture.run();
         if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+    }
+
+    /** The picture on screen (null before the first); valid until the next change, which onPicture announces. */
+    Bitmap currentBitmap() {
+        return current;
+    }
+
+    /** Alchemist fork: run on the main thread each time a new picture is drawn (ambient idle mirrors it). */
+    void setOnPicture(Runnable listener) {
+        onPicture = listener;
     }
 
     private Bitmap decode(File file) {

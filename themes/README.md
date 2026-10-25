@@ -119,6 +119,7 @@ A new key needs one there in the same pull request.
 | `alchemist_header` | bool | config.xml only (Alchemist fork): the Alchemist wordmark header on Home |
 | `hero_text` | string | config.xml only (Alchemist fork): the greeting line on Home (`Welcome Back!`); empty hides it |
 | `switch_row` | bool | config.xml only (Alchemist fork): the row of quick switches on Home |
+| `home_idle_ambient` | bool | config.xml only (Alchemist fork): with `home_idle_clock_minutes` set, Home left idle fades to its rotating wallpaper with a large clock, the date, the weather and the playing track instead of opening the clock screensaver; any key wakes Home without acting on it |
 | `tastemaker_sync` | bool | config.xml only (Alchemist fork): sync the Alchemist Tastemaker gallery into the `wallpapers/` rotation, at most every 6 hours |
 | `wallpaper_source` | string | config.xml only (Alchemist fork): which synced feed the wallpaper rotation plays: `tastemaker`, `wallhaven` (random 4K general, safe-for-work pictures, a rolling 30, with `wallhaven.key` in the git-ignored `launcher/local.properties`) or `both` (the default). Hold OK on the header's refresh button to pick another on the TV; that choice wins. Without a key, `wallhaven` and `both` play Tastemaker |
 | `tastemaker_key` | string | config.xml only (Alchemist fork): public Supabase publishable key for the Tastemaker wallpaper list |

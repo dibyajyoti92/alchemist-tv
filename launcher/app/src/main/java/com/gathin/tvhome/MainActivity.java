@@ -123,7 +123,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private long tastemakerRevision;
     /** Idle time on Home before ClockActivity; 0 is off (config.xml, home_idle_clock_minutes). */
     private long idleClockMs;
-    private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
+    private final Runnable showIdleClock = this::onIdle;
+    /** Ambient idle (Alchemist fork, home_idle_ambient): the layer over Home, and whether it is up. */
+    private boolean idleAmbient, ambientIdle, resumed;
+    private View ambientLayer, ambientOverlay;
+    private ImageView ambientImage;
+    private TextView ambientWeather, ambientTrack;
+    private final java.util.Random ambientRandom = new java.util.Random();
     private String liveTvAction;
     private String liveTvInputId;
     /** The app library is on (config.xml, app_library): only then can the tile menu take an app off Home. */
@@ -384,6 +390,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (festive) updateWifiLabel();
             sky.update();
             wallpaperPlayer.update();
+            if (ambientIdle) placeAmbient(true);
             handler.postDelayed(this, MINUTE_MS);
         }
     };
@@ -415,6 +422,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         festive = festival.active(LocalDate.now());
         liveTvPkg = cfg.liveTvPackage;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
+        idleAmbient = cfg.homeIdleAmbient;
         bootToLiveTv = cfg.bootToLiveTv;
         liveTvAction = cfg.liveTvAction;
         liveTvInputId = cfg.liveTvInputId;
@@ -468,6 +476,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!heroText.isEmpty()) setUpHeroText();
         else if (!cfg.dockTitle) hero.setVisibility(View.GONE);
         setUpNowPlaying();
+        setUpAmbient();
         greeting = findViewById(R.id.greeting);
         clockBlock = findViewById(R.id.leftBlock);
         greetingColor = greeting.getCurrentTextColor();
@@ -875,6 +884,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         if (nowPlayingWatcher != null) nowPlayingWatcher.start();
+        resumed = true;
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1096,6 +1106,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onPause() {
         super.onPause();
         if (nowPlayingWatcher != null) nowPlayingWatcher.stop();
+        resumed = false;
+        if (ambientIdle) exitAmbient(false);
         root.removeCallbacks(showIdleClock);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
@@ -1204,6 +1216,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // Ambient idle: the key that wakes Home is Home's alone, press and release, so it never acts on a tile.
+        if (Ambient.consumes(ambientIdle, event.getAction())) {
+            if (event.getAction() == KeyEvent.ACTION_UP) exitAmbient(true);
+            return true;
+        }
         if (handleSettingsKey(event)) return true;
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
@@ -3433,6 +3450,74 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }).start();
         // The greeting comes back on the dock tile that has focus, as a dock move would show it.
         if (dockRow && heroDockTop > 0 && lastFocused < COLUMNS) showHero(lastFocused, heroDockTop);
+    }
+
+    /** Ambient idle's views; the layer follows each new wallpaper while it is up. */
+    private void setUpAmbient() {
+        ambientLayer = findViewById(R.id.ambientLayer);
+        ambientOverlay = findViewById(R.id.ambientOverlay);
+        ambientImage = findViewById(R.id.ambientImage);
+        ambientWeather = findViewById(R.id.ambientWeather);
+        ambientTrack = findViewById(R.id.ambientTrack);
+        wallpaperPlayer.setOnPicture(() -> {
+            if (ambientIdle) ambientImage.setImageBitmap(wallpaperPlayer.currentBitmap());
+        });
+    }
+
+    /** Home sat untouched for home_idle_clock_minutes: the ambient layer, or the clock screensaver without it. */
+    private void onIdle() {
+        if (!idleAmbient) {
+            startActivity(new Intent(this, ClockActivity.class));
+            return;
+        }
+        if (Ambient.mayStart(resumed, hasWindowFocus(), openPopup != null || cardPrompt != null)) enterAmbient();
+        else restartIdleClock();   // something is open over Home: try again after another idle stretch
+    }
+
+    private void enterAmbient() {
+        ambientIdle = true;
+        ambientImage.setImageBitmap(wallpaperPlayer.currentBitmap());
+        placeAmbient(false);
+        ambientLayer.bringToFront();   // above views added after the layout, like the wallpaper caption
+        ambientLayer.setVisibility(View.VISIBLE);
+        ambientLayer.animate().cancel();
+        ambientLayer.animate().alpha(1f).setDuration(animations && !reducedMotion ? 600 : 0).start();
+    }
+
+    /** Fills the weather and track lines and moves the overlay to a new spot (every minute, against burn-in). */
+    private void placeAmbient(boolean fade) {
+        TextView temp = findViewById(R.id.weatherTemp), condition = findViewById(R.id.weatherCondition);
+        String weather = ((temp == null ? "" : temp.getText() + "   ") + (condition == null ? "" : condition.getText())).trim();
+        ambientWeather.setText(weather);
+        ambientWeather.setVisibility(weather.isEmpty() ? View.GONE : View.VISIBLE);
+        NowPlayingWatcher.Snapshot playing = nowPlayingWatcher == null ? null : nowPlayingWatcher.current();
+        ambientTrack.setText(playing == null ? "" : NowPlaying.line(playing.title, playing.artist));
+        ambientTrack.setVisibility(playing == null ? View.GONE : View.VISIBLE);
+        int[] spot = Ambient.offset(ambientRandom, (int) (240 * density), (int) (120 * density));
+        float x = (rtlAppGrid ? -1 : 1) * spot[0], y = -spot[1];
+        if (fade && animations && !reducedMotion) {
+            ambientOverlay.animate().alpha(0f).setDuration(400).withEndAction(() -> {
+                ambientOverlay.setTranslationX(x);
+                ambientOverlay.setTranslationY(y);
+                ambientOverlay.animate().alpha(1f).setDuration(600).start();
+            }).start();
+        } else {
+            ambientOverlay.setTranslationX(x);
+            ambientOverlay.setTranslationY(y);
+        }
+    }
+
+    private void exitAmbient(boolean animate) {
+        if (!ambientIdle) return;
+        ambientIdle = false;
+        ambientLayer.animate().cancel();
+        ambientLayer.animate().alpha(0f).setDuration(animate && animations && !reducedMotion ? 300 : 0).withEndAction(() -> {
+            if (!ambientIdle) {
+                ambientLayer.setVisibility(View.GONE);
+                ambientImage.setImageDrawable(null);   // the wallpaper may recycle that bitmap later
+            }
+        }).start();
+        restartIdleClock();
     }
 
     /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */

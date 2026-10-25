@@ -204,6 +204,8 @@ final class Config {
     final boolean handleViewInputs;
     /** Alchemist fork switches (config.xml, resources only): the header, the greeting text, the quick-switch row, the Tastemaker wallpaper sync and the weather line. */
     final boolean alchemistHeader, switchRow, tastemakerSync, weatherLine;
+    /** Alchemist fork (config.xml home_idle_ambient): Home left idle fades to its wallpaper with a clock, not ClockActivity. */
+    final boolean homeIdleAmbient;
     final String heroText;
     /** Hold OK on a tile opens a menu (Move, Remove from Home, App info) instead of App info (config.xml / theme tile_menu). */
     final boolean tileMenu;
@@ -222,8 +224,10 @@ final class Config {
                    boolean keyFilter, boolean dockGlass, String glowStyle, boolean wallpaperCaptions,
                    boolean handleViewInputs, boolean tileMenu, boolean dockEvenPadding, boolean cinematicDots, boolean cinematicWhiteFocus, boolean wifiStatusColor, int cinematicScrim, int cinematicArt,
                    Map<String, Set<String>> wallpaperMoods,
-                   boolean alchemistHeader, String heroText, boolean switchRow, boolean tastemakerSync, boolean weatherLine) {
+                   boolean alchemistHeader, String heroText, boolean switchRow, boolean tastemakerSync, boolean weatherLine,
+                   boolean homeIdleAmbient) {
         this.alchemistHeader = alchemistHeader;
+        this.homeIdleAmbient = homeIdleAmbient;
         this.heroText = heroText;
         this.switchRow = switchRow;
         this.tastemakerSync = tastemakerSync;
@@ -389,6 +393,7 @@ final class Config {
         boolean switchRow = res.getBoolean(R.bool.switch_row);
         boolean tastemakerSync = res.getBoolean(R.bool.tastemaker_sync);
         boolean weatherLine = res.getBoolean(R.bool.weather_line);
+        boolean homeIdleAmbient = res.getBoolean(R.bool.home_idle_ambient);
         boolean dockEvenPadding = res.getBoolean(R.bool.dock_even_padding);
         boolean cinematicDots = res.getBoolean(R.bool.cinematic_dots);
         boolean cinematicWhiteFocus = res.getBoolean(R.bool.cinematic_white_focus);
@@ -530,7 +535,7 @@ final class Config {
                 wallpapers, rotationMinutes, wallpaperDim, dockOpacity, wallpaperOrder, applied,
                 festival, inputKeycodes, appKeys, stockHomeRedirect, json == null ? Collections.emptyList() : raceCalendar(json), cinematic, ambientGlow, appGlow, fadeRows,
                 Math.max(0, idleClockMinutes), keyFilter, dockGlass, glowStyle, wallpaperCaptions, handleViewInputs, tileMenu, dockEvenPadding, cinematicDots, cinematicWhiteFocus, wifiStatusColor, cinematicScrim, cinematicArt, wallpaperMoods,
-                alchemistHeader, heroText, switchRow, tastemakerSync, weatherLine);
+                alchemistHeader, heroText, switchRow, tastemakerSync, weatherLine, homeIdleAmbient);
     }
 
     /**

@@ -351,7 +351,12 @@
          Unlike the system screensaver this never starts over live TV or an app, which matters on TVs whose
          Live TV window does not keep the screen on (CVTE): there the system screensaver would start in the
          middle of a programme. Can also be set with "home_idle_clock_minutes": 10 in a theme's config.json. -->
-    <integer name="home_idle_clock_minutes">0</integer>
+    <!-- Alchemist fork: 5 minutes, with home_idle_ambient below. -->
+    <integer name="home_idle_clock_minutes">5</integer>
+    <!-- Alchemist fork switch: Home left idle for home_idle_clock_minutes fades to its rotating wallpaper with a large
+         clock, the date, the weather and the playing track, instead of opening the clock screensaver. Any key wakes
+         Home without acting on it. -->
+    <bool name="home_idle_ambient">true</bool>
     <!-- Shape of the glow behind the focused app, in its colour: radial (a soft glow, the default) or horizon (the
          colour washes down from the top edge and fades to black, brightest along the top). The cinematic shelf
          keeps its own glow. Can also be set with "glow_style": "horizon" in a theme's config.json. -->

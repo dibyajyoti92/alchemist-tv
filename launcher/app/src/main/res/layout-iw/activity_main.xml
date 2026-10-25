@@ -565,4 +565,84 @@
         android:layout_height="10dp"
         android:alpha="0"
         android:importantForAccessibility="no" />
+    <!-- Ambient idle (Alchemist fork, home_idle_ambient): on top of Home after home_idle_clock_minutes untouched; the
+         current wallpaper (kept in step with the rotation), a 35 % shade and a drifting clock, date, weather and track.
+         Any key wakes Home. -->
+    <FrameLayout
+        android:id="@+id/ambientLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:visibility="gone"
+        android:importantForAccessibility="no">
+
+        <ImageView
+            android:id="@+id/ambientImage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no" />
+
+        <View
+            android:id="@+id/ambientShade"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#59000000" />
+
+        <LinearLayout
+            android:id="@+id/ambientOverlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_marginEnd="64dp"
+            android:layout_marginBottom="56dp"
+            android:orientation="vertical">
+
+            <TextClock
+                android:id="@+id/ambientTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format24Hour="H:mm"
+                android:format12Hour="H:mm"
+                android:textColor="#FFFFFFFF"
+                android:textSize="96sp"
+                android:fontFamily="@string/font_light"
+                android:includeFontPadding="false" />
+
+            <TextClock
+                android:id="@+id/ambientDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:format24Hour="EEEE, d MMMM"
+                android:format12Hour="EEEE, d MMMM"
+                android:textAllCaps="true"
+                android:letterSpacing="0.3"
+                android:textColor="#D9FFFFFF"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_regular" />
+
+            <TextView
+                android:id="@+id/ambientWeather"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:textColor="#D9FFFFFF"
+                android:textSize="16sp"
+                android:fontFamily="@string/font_light" />
+
+            <TextView
+                android:id="@+id/ambientTrack"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:maxWidth="720dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textColor="#D9FFFFFF"
+                android:textSize="16sp"
+                android:fontFamily="@string/font_light"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>
