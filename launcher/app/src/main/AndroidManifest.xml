@@ -90,7 +90,10 @@
             android:excludeFromRecents="true"
             android:clearTaskOnLaunch="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustNothing"
             android:screenOrientation="landscape">
+            <!-- adjustNothing: the NSFW PIN keyboard used to shrink Home, and the dock stayed where the short
+                 window put it. The PIN dialog is its own window and moves above the keyboard by itself. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
