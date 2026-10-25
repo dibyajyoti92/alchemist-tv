@@ -1,6 +1,12 @@
 # Spotlight — content cards as wallpapers
 
-**Date:** 25 Oct 2026 · **Status:** awaiting owner review · **Branch:** `alchemist-tv`
+**Date:** 25 Oct 2026 · **Status:** **parked** (owner, 25 Oct 2026) · **Code:** branch `spotlight` (local)
+
+> **Parked.** Built through plan Task 9 on branch `spotlight` (tasks 1–8 tested; Task 9's menu and sign-in code
+> committed, not yet checked on the TV). Not merged; the TV runs `alchemist-tv` without it. To resume: check out
+> `spotlight`, get a free TMDB key (the only key strictly needed; YouTube can skip Google sign-in by reading a fixed
+> channel list from feeds), then run Task 9's TV checks and the final review. Progress ledger:
+> `.superpowers/sdd/2026-10-25-spotlight/progress.md` (git-ignored).
 **Target:** OnePlus TV Q1 (`Oneplus_Dosa_IN`), Android TV 11 (API 30), 1920×1080
 
 A new wallpaper feed for the Alchemist TV launcher: full-screen artwork of something worth watching (popular
