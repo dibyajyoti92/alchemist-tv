@@ -173,6 +173,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private float heroDockTop = -1;
     /** The dock row's glass band, for how far it reaches above the tiles; null without a dock row. */
     private DockDecoration dockBand;
+    /** alchemist_header's focusable items, left to right; null with another top bar. */
+    private View[] navItems;
     /** The dock position Up came from, where Down from a Now Playing button goes back to. */
     private int nowPlayingReturn;
     /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
@@ -593,13 +595,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
         // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
         int rowsBelowDock = cfg.rowsBelowDock;
-        // switch_row (the fork's mockup): the dock band 36dp from the screen's sides instead of about 57dp, and
+        // switch_row (the fork's mockup): the dock band 46dp from the screen's sides (inside the 5% title-safe margin) instead of about 57dp, and
         // 12dp more room under it, which ends the band at 463dp of 540 and leaves the bottom for the switch row.
         int bottomRoom = (int) ((AppAdapter.BOTTOM_ROOM_DP + (cfg.switchRow ? 12 : 0)) * density);
         if (cfg.switchRow) {
             ViewGroup.MarginLayoutParams wl = (ViewGroup.MarginLayoutParams) ((View) grid.getParent()).getLayoutParams();
-            wl.setMarginStart((int) (-22 * density));
-            wl.setMarginEnd((int) (-22 * density));
+            wl.setMarginStart((int) (-12 * density));
+            wl.setMarginEnd((int) (-12 * density));
         }
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int h = b - t;
@@ -2274,6 +2276,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             if (position < COLUMNS) {
+                // Up goes to what sits above the tile: Now Playing's buttons over the left tiles, the top bar's
+                // items over the rest (nearest by horizontal centre).
+                View tile = grid.getLayoutManager() == null ? null : grid.getLayoutManager().findViewByPosition(position);
+                View above = tile == null || navItems == null ? null
+                        : nearestByX(centerX(tile), nowPlayingShown ? npButtons : new View[0], navItems);
+                if (above != null) {
+                    if (indexOf(npButtons, above) >= 0) nowPlayingReturn = position;
+                    above.requestFocus();
+                    grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
+                    return true;
+                }
                 int button = nowPlayingShown ? NowPlaying.firstShown(shownButtons(), 1) : -1;
                 if (button >= 0) {                         // music is playing: Up reaches its buttons
                     nowPlayingReturn = position;
@@ -2370,6 +2383,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             pendingFocusScroll = null;
             grid.stopScroll();
         }
+    }
+
+    /** The shown view, of all the groups, whose horizontal centre on screen is nearest {@code x}; null if none is shown. */
+    private static View nearestByX(float x, View[]... groups) {
+        View best = null;
+        float bestGap = Float.MAX_VALUE;
+        for (View[] group : groups) {
+            for (View v : group) {
+                if (v == null || !v.isShown()) continue;
+                float gap = Math.abs(centerX(v) - x);
+                if (gap < bestGap) {
+                    bestGap = gap;
+                    best = v;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static float centerX(View v) {
+        return screenLeft(v) + v.getWidth() / 2f;
+    }
+
+    private static int screenLeft(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return at[0];
     }
 
     private void focusTile(int position) {
@@ -3269,7 +3309,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 // From the right end of the bar, Down lands on the weather card (under the clock) when it shows.
                 View card = findViewById(R.id.weatherCard);
-                if ((v.getId() == R.id.navSettings || v.getId() == R.id.navRefresh) && card != null && card.isShown()) {
+                // The weather card when it hangs right under this item, else the dock.
+                if (card != null && card.isShown() && centerX(v) >= screenLeft(card) && centerX(v) <= screenLeft(card) + card.getWidth()) {
                     card.requestFocus();
                 } else {
                     focusTile(lastFocused % COLUMNS);
@@ -3278,9 +3319,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
         };
-        for (View item : new View[]{navHome, navApps, navInputs, navSearch, navRefresh, navSettings}) {
-            item.setOnKeyListener(navKeys);
-        }
+        navItems = new View[]{navHome, navApps, navInputs, navSearch, navRefresh, navSettings};
+        for (View item : navItems) item.setOnKeyListener(navKeys);
     }
 
     /**

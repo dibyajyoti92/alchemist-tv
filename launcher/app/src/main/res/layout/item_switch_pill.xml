@@ -24,7 +24,7 @@
         android:layout_marginStart="8dp"
         android:singleLine="true"
         android:textColor="#FFFFFFFF"
-        android:textSize="12.5sp"
+        android:textSize="14sp"
         android:fontFamily="@string/font_regular"
         android:includeFontPadding="false" />
 
@@ -35,7 +35,7 @@
         android:layout_marginStart="6dp"
         android:singleLine="true"
         android:textColor="#8CFFFFFF"
-        android:textSize="9.5sp"
+        android:textSize="11.5sp"
         android:fontFamily="@string/font_regular"
         android:includeFontPadding="false"
         android:visibility="gone" />

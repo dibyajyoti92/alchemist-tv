@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- alchemist_header: a nav item's focus, a faint rounded wash (8% white); nothing at rest. -->
+<!-- alchemist_header: a nav item's focus, the dock's lavender ring (GlassView.RING_OUTLINE) over a violet wash, so it
+     reads from the couch on a bright or busy wallpaper; nothing at rest. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#14FFFFFF" />
-            <corners android:radius="8dp" />
+            <solid android:color="#59735AD9" />
+            <stroke android:width="1.5dp" android:color="#F2E8E0FF" />
+            <corners android:radius="10dp" />
         </shape>
     </item>
     <item android:drawable="@android:color/transparent" />
