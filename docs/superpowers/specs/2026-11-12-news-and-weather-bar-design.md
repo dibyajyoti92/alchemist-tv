@@ -193,3 +193,22 @@ summary TEXT, status TEXT, at INTEGER)`, plus an index on `published`. The day's
 
 Saving stories, notifications, reading stories aloud, per-topic weighting, any personal ranking, and an on-TV
 article reader.
+
+## Amendment, 12 Nov: the TV reads Google, the Worker summarises
+
+Google News answers every request from Cloudflare's servers with a 503 "Sorry…" page, though it serves the same
+feeds to a home connection. The owner chose to keep Google's topic picks, so the Google part moves to the TV:
+
+- **TV, every 30 minutes:**
+  - reads the six feeds and takes the top 8 of each
+  - decodes the links of stories it hasn't sent before, at most 10 a round (Google's article page, then
+    `batchexecute`; an undecoded link is sent empty)
+  - sends them in one `POST /news/ingest`, then GETs `/news`
+- **Worker:**
+  - `POST /news/ingest` validates and stores new stories as `pending`. Validation: at most 60, a known topic, an id
+    of 8 to 400 URL-safe characters, title and source cut to 300 characters, http(s) links under 2,000 characters.
+  - A cron every 10 minutes (`*/10 * * * *`, in place of `*/30`) takes up to 10 pending stories, newest first. It
+    fetches each article, then summarises it or marks it `thin`, as before.
+  - `GET /news` includes `pending` stories, which the TV shows like `thin` ones until their summary arrives.
+- Feed parsing and link decoding are Java on the TV (`GoogleNews.java`, JVM-tested). The Worker no longer calls
+  Google.
