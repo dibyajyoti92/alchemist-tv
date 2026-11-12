@@ -28,6 +28,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final boolean evenPadding;
     /** The band's top and bottom the glass gradient was made for; it is remade when they move. */
     private float shaderTop = Float.NaN, shaderBottom = Float.NaN;
+    /** How far the band last reached above the dock tiles' tops, in px (Now Playing sits clear of it). */
+    float bandAbove;
 
     /**
      * @param translucent the cinematic shelf's band: the artwork and the glow show through it.
@@ -112,10 +114,12 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             float room = Math.min(rect.top, Math.min(rect.left, parent.getWidth() - rect.right)) - density;
             float even = evenPaddingPx(inner, dockSize, cardWidth, room);
             rect.inset(-even, -even);
+            bandAbove = even;
             radius = radiusPx(radius, even);
         } else {
             // dock_even_padding off: the band as before, with its fixed 26 dp corners.
             rect.inset(-side, -pad);
+            bandAbove = pad;
             radius = 26 * density;
         }
         rect.bottom += namesRoom;

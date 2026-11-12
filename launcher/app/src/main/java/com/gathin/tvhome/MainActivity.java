@@ -171,6 +171,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean nowPlayingShown;
     /** The dock's top edge in the root, as showHero last placed the hero; -1 before the first dock focus. */
     private float heroDockTop = -1;
+    /** The dock row's glass band, for how far it reaches above the tiles; null without a dock row. */
+    private DockDecoration dockBand;
     /** The dock position Up came from, where Down from a Now Playing button goes back to. */
     private int nowPlayingReturn;
     /** The dock app the shelf was last filled for, so a move to another tile is noticed even when its text is fixed. */
@@ -571,7 +573,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             public void onChildViewDetachedFromWindow(@NonNull View v) {
             }
         });
-        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding));
+        if (dockRow) {
+            dockBand = new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding);
+            grid.addItemDecoration(dockBand);
+        }
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
@@ -3366,6 +3371,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Now Playing: the block's views, its buttons' keys and actions, and the session watcher. */
     private void setUpNowPlaying() {
         nowPlaying = findViewById(R.id.nowPlaying);
+        // A late artist line or art grows the block: keep it clear of the dock as it does.
+        nowPlaying.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (b - t != ob - ot) placeNowPlaying(); });
         npArt = findViewById(R.id.npArt);
         npArt.setClipToOutline(true);
         npApp = findViewById(R.id.npApp);
@@ -3452,11 +3459,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         nowPlaying.animate().alpha(1f).setDuration(animations && !reducedMotion ? 300 : 0).start();
     }
 
-    /** Like the hero: the block's bottom 14dp above the dock's top edge. */
+    /** The block's bottom 24dp above the dock's glass band (the band reaches past the tiles' top edge). */
     private void placeNowPlaying() {
         if (!nowPlayingShown || nowPlaying.getHeight() == 0) return;
         float dockTop = heroDockTop > 0 ? heroDockTop : grid.getTop() + grid.getPaddingTop();
-        nowPlaying.setY(dockTop - 14 * density - nowPlaying.getHeight());
+        // Clear of the dock's glass band, not just its tiles: the band reaches 14-22dp above them.
+        float band = dockBand != null ? dockBand.bandAbove : 0;
+        nowPlaying.setY(dockTop - band - 24 * density - nowPlaying.getHeight());
     }
 
     private void hideNowPlaying() {
