@@ -78,6 +78,8 @@ final class TastemakerSync {
         boolean tastemaker = config.tastemakerSync && WallpaperSources.wantsTastemaker(source);
         boolean wallhaven = WallpaperSources.wantsWallhaven(source);   // effective() is Tastemaker without a key
         boolean nsfw = wallhaven && WallpaperSources.nsfw(app);
+        Log.i(TAG, "maybeRun source=" + source + " tastemaker=" + tastemaker + " wallhaven=" + wallhaven
+                + " busy=" + RUNNING.get());
         if (!(tastemaker || wallhaven) || !RUNNING.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
@@ -190,6 +192,7 @@ final class TastemakerSync {
                 !tmCached.isEmpty());
         boolean whDue = wallhaven && Wallhaven.due(now, prefs.getLong(WH_LAST_OK, 0), whCached.size(), INTERVAL_MS);
         boolean wnDue = nsfw && Wallhaven.due(now, prefs.getLong(WN_LAST_OK, 0), wnCached.size(), INTERVAL_MS);
+        Log.i(TAG, "due tastemaker=" + tmDue + " (" + tmCached.size() + " cached) wallhaven=" + whDue + " nsfw=" + wnDue);
         if (!tmDue && !whDue && !wnDue) return;
 
         boolean roomy = folder.getUsableSpace() >= MIN_FREE_BYTES;
@@ -240,9 +243,12 @@ final class TastemakerSync {
                 new String(Http.get(LIST_URL, headers, 15_000, 512 * 1024), StandardCharsets.UTF_8));
         // Pieces banned by two skips are left out: never downloaded again, and a cached one is deleted below.
         Set<String> banned = WallpaperMemory.banned(ctx);
+        Log.i(TAG, "tastemaker listed=" + live.size() + " banned=" + banned.size());
         live = new ArrayList<>(live);
         live.removeIf(piece -> banned.contains(TastemakerPieces.fileName(piece.id)));
         TastemakerPieces.Diff diff = TastemakerPieces.diff(live, cached, MAX_DOWNLOADS, MAX_FILES);
+        Log.i(TAG, "tastemaker live=" + live.size() + " download=" + diff.download.size() + " delete="
+                + diff.delete.size() + " roomy=" + roomy);
 
         boolean added = false, deleted = false;
         if (roomy) {

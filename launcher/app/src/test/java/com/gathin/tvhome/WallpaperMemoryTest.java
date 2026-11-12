@@ -68,4 +68,19 @@ public class WallpaperMemoryTest {
         List<String> out = WallpaperMemory.appendFetched(Arrays.asList("a", "b", "c"), Arrays.asList("d", "b"), 3);
         assertEquals(Arrays.asList("c", "d", "b"), out);
     }
+
+    @Test
+    public void tastemakerIsNeverBanned() {
+        org.junit.Assert.assertFalse(WallpaperMemory.bannable("tm-79e5223a-fa43-4180-8698-24b80f77f314.jpg"));
+        org.junit.Assert.assertTrue(WallpaperMemory.bannable("wh-nmxg7y.jpg"));
+        org.junit.Assert.assertTrue(WallpaperMemory.bannable("wn-abc123.jpg"));
+    }
+
+    @Test
+    public void oldTastemakerBansAreIgnored() {
+        // Bans recorded before Tastemaker was exempt must not keep its small gallery off the TV.
+        java.util.Set<String> stored = new java.util.HashSet<>(java.util.Arrays.asList(
+                "tm-79e5223a-fa43-4180-8698-24b80f77f314.jpg", "wh-nmxg7y.jpg"));
+        org.junit.Assert.assertEquals(java.util.Collections.singleton("wh-nmxg7y.jpg"), WallpaperMemory.onlyBannable(stored));
+    }
 }

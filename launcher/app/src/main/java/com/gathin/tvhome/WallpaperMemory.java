@@ -64,6 +64,21 @@ final class WallpaperMemory {
         return count >= SKIPS_TO_BAN;
     }
 
+    /**
+     * Only Wallhaven pictures can be banned: its supply is endless, while Tastemaker's curated gallery is small enough
+     * that quick cycling once banned all of it and the sync deleted every piece.
+     */
+    static boolean bannable(String name) {
+        return !name.startsWith("tm-");
+    }
+
+    /** The stored bans that still apply (bans recorded before Tastemaker was exempt are ignored). */
+    static Set<String> onlyBannable(Set<String> stored) {
+        Set<String> out = new HashSet<>();
+        for (String name : stored) if (bannable(name)) out.add(name);
+        return out;
+    }
+
     /** A press counts as a skip only while the picture is fresh on screen. */
     static boolean isSkip(long shownForMs) {
         return shownForMs >= 0 && shownForMs < SKIP_WINDOW_MS;
@@ -105,11 +120,12 @@ final class WallpaperMemory {
     }
 
     static Set<String> banned(Context ctx) {
-        return new HashSet<>(prefs(ctx).getStringSet(BANNED, Collections.<String>emptySet()));
+        return onlyBannable(prefs(ctx).getStringSet(BANNED, Collections.<String>emptySet()));
     }
 
     /** Records a skip of {@code name}; true when that skip bans it (it is then in {@link #banned}). */
     static boolean recordSkip(Context ctx, String name) {
+        if (!bannable(name)) return false;
         SharedPreferences p = prefs(ctx);
         Map<String, Integer> skips = new HashMap<>();
         for (String entry : p.getStringSet(SKIPS, Collections.<String>emptySet())) {
