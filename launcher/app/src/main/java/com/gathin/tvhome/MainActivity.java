@@ -3294,8 +3294,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         navSettings.setOnLongClickListener(v -> btnSettings.performLongClick());
         navInputs = findViewById(R.id.navInputs);
         navInputs.setOnClickListener(v -> showInputs());
-        View navSearch = findViewById(R.id.navSearch);
-        navSearch.setOnClickListener(v -> openSearch());
         View navRefresh = findViewById(R.id.navRefresh);
         navRefresh.setOnClickListener(v -> wallpaperPlayer.next());
         navRefresh.setOnLongClickListener(v -> {
@@ -3319,7 +3317,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
         };
-        navItems = new View[]{navHome, navApps, navInputs, navSearch, navRefresh, navSettings};
+        navItems = new View[]{navHome, navApps, navInputs, navRefresh, navSettings};
         for (View item : navItems) item.setOnKeyListener(navKeys);
     }
 
@@ -3593,17 +3591,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         restartIdleClock();
     }
 
-    /** The header's search: the voice assistant, else the system's global search, else a Play Store search. */
-    private void openSearch() {
-        for (String action : SearchIntents.actions()) {
-            Intent i = new Intent(action);
-            if (getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY) != null) {
-                open(i);
-                return;
-            }
-        }
-        open(new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=")));
-    }
 
     /** top_menu: the gear's dropdown, standing in for the Inputs, Wi-Fi and Settings pills. */
     private void showTopMenu() {
