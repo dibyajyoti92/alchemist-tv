@@ -3466,6 +3466,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void onNowPlaying(NowPlayingWatcher.Snapshot s) {
         if (s == null) hideNowPlaying();
         else showNowPlaying(s);
+        if (ambientIdle) fillAmbientTrack();   // the song changed under the screensaver
     }
 
     private void showNowPlaying(NowPlayingWatcher.Snapshot s) {
@@ -3555,15 +3556,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ambientLayer.animate().alpha(1f).setDuration(animations && !reducedMotion ? 600 : 0).start();
     }
 
+    /** The ambient layer's song line, from what is playing now. */
+    private void fillAmbientTrack() {
+        NowPlayingWatcher.Snapshot playing = nowPlayingWatcher == null ? null : nowPlayingWatcher.current();
+        ambientTrack.setText(playing == null ? "" : NowPlaying.line(playing.title, playing.artist));
+        ambientTrack.setVisibility(playing == null ? View.GONE : View.VISIBLE);
+    }
+
     /** Fills the weather and track lines and moves the overlay to a new spot (every minute, against burn-in). */
     private void placeAmbient(boolean fade) {
         TextView temp = findViewById(R.id.weatherTemp), condition = findViewById(R.id.weatherCondition);
         String weather = ((temp == null ? "" : temp.getText() + "   ") + (condition == null ? "" : condition.getText())).trim();
         ambientWeather.setText(weather);
         ambientWeather.setVisibility(weather.isEmpty() ? View.GONE : View.VISIBLE);
-        NowPlayingWatcher.Snapshot playing = nowPlayingWatcher == null ? null : nowPlayingWatcher.current();
-        ambientTrack.setText(playing == null ? "" : NowPlaying.line(playing.title, playing.artist));
-        ambientTrack.setVisibility(playing == null ? View.GONE : View.VISIBLE);
+        fillAmbientTrack();
         int[] spot = Ambient.offset(ambientRandom, (int) (Ambient.ROOM_X_DP * density), (int) (Ambient.ROOM_Y_DP * density));
         float x = (rtlAppGrid ? -1 : 1) * spot[0], y = -spot[1];
         if (fade && animations && !reducedMotion) {
