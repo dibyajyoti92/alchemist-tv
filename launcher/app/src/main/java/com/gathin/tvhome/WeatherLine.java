@@ -41,6 +41,10 @@ final class WeatherLine {
     private final ViewGroup days;
     /** The expanded part: details and the week. */
     private final View more;
+    private View barItem;
+    private WeatherIconView barIcon;
+    private TextView barTemp;
+    private boolean open;
     private boolean expanded;
     private final List<WeatherIconView> rowIcons = new ArrayList<>();
     /** Animations on and reduced motion off: the icon moves; otherwise it is a still frame. */
@@ -76,6 +80,49 @@ final class WeatherLine {
         return expanded;
     }
 
+    /**
+     * alchemist_header's weather item: from now on the item shows the temperature and icon, and the card stays hidden
+     * until {@link #setOpen} opens it under the item.
+     */
+    void attachBarItem(View item) {
+        barItem = item;
+        barIcon = item.findViewById(R.id.navWeatherIcon);
+        barTemp = item.findViewById(R.id.navWeatherTemp);
+        container.setFocusable(false);
+        container.setClickable(false);
+        if (last != null) bindBar(last);
+        showFresh(last != null && !Weather.stale(SystemClock.elapsedRealtime(), lastReadingMs));
+    }
+
+    boolean isOpen() {
+        return open;
+    }
+
+    /** Opens the card, expanded, under the bar item; or closes it. */
+    void setOpen(boolean on) {
+        open = on && barItem != null && barItem.getVisibility() == View.VISIBLE;
+        setExpanded(open);
+        container.setVisibility(open ? View.VISIBLE : View.GONE);
+    }
+
+    /** A fresh reading shows the weather; a stale one hides it (the bar item, or the card without one). */
+    private void showFresh(boolean fresh) {
+        if (barItem == null) {
+            container.setVisibility(fresh ? View.VISIBLE : View.GONE);
+            return;
+        }
+        barItem.setVisibility(fresh ? View.VISIBLE : View.GONE);
+        if (!fresh) setOpen(false);
+        else container.setVisibility(open ? View.VISIBLE : View.GONE);
+    }
+
+    private void bindBar(Weather.Forecast f) {
+        if (barTemp == null) return;
+        barTemp.setText(Weather.label(f.now.temperature));
+        barIcon.setSky(Weather.sky(f.now.code));
+        barIcon.setNight(!f.day);
+    }
+
     /** Opens or closes the details and the week under the compact card. */
     void setExpanded(boolean on) {
         if (expanded == on) return;
@@ -98,7 +145,7 @@ final class WeatherLine {
         animate(motion);
         handler.removeCallbacks(tick);
         long age = SystemClock.elapsedRealtime() - lastReadingMs;
-        if (last != null && Weather.stale(SystemClock.elapsedRealtime(), lastReadingMs)) container.setVisibility(View.GONE);
+        if (last != null && Weather.stale(SystemClock.elapsedRealtime(), lastReadingMs)) showFresh(false);
         if (last == null || age >= REFRESH_MS) refresh();
         else handler.postDelayed(tick, REFRESH_MS - age);
     }
@@ -117,6 +164,7 @@ final class WeatherLine {
 
     private void animate(boolean on) {
         icon.setAnimating(on);
+        if (barIcon != null) barIcon.setAnimating(on);
         for (WeatherIconView row : rowIcons) row.setAnimating(on && expanded);   // hidden rows stay still
     }
 
@@ -148,13 +196,14 @@ final class WeatherLine {
             last = r;
             lastReadingMs = now;
             bind(r);
-            container.setVisibility(View.VISIBLE);
+            showFresh(true);
         } else if (last != null && Weather.stale(now, lastReadingMs)) {
-            container.setVisibility(View.GONE);
+            showFresh(false);
         }
     }
 
     private void bind(Weather.Forecast f) {
+        bindBar(f);
         temp.setText(Weather.label(f.now.temperature));
         icon.setSky(Weather.sky(f.now.code));
         icon.setNight(!f.day);

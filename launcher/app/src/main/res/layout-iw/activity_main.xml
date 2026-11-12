@@ -555,7 +555,7 @@
         android:layout_width="252dp"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_marginTop="60dp"
+        android:layout_marginTop="72dp"
         android:layout_marginEnd="48dp" />
 
     <!-- The single floating glass highlight that springs between tiles. -->

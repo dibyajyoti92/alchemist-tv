@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- alchemist_header: the fork's top bar. Wordmark and "TV" at the left; home, apps, inputs, next wallpaper,
-     settings and a 24-hour clock at the right (weather_line's card hangs under the clock: layout/weather_card).
+     settings, the weather and a 24-hour clock at the right (OK on the weather opens weather_line's card under it: layout/weather_card).
      Sizes are the approved mockup's pixels at 1920x1080 halved, since the TV draws 2 px per dp. Nav items carry 8dp
      padding for their focus wash, so the 6dp margins between them read as the mockup's 22dp gaps. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -72,7 +72,42 @@
         android:src="@drawable/ic_settings_outline"
         android:contentDescription="@string/settings"
         android:nextFocusLeft="@id/navRefresh"
-        android:nextFocusRight="@id/navSettings" />
+        android:nextFocusRight="@+id/navWeather" />
+
+    <!-- The weather now (icon and temperature); OK opens the full card under it. Hidden until the first reading. -->
+    <LinearLayout
+        android:id="@+id/navWeather"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="8dp"
+        android:background="@drawable/nav_item_bg"
+        android:focusable="true"
+        android:clickable="true"
+        android:visibility="gone"
+        android:contentDescription="@string/weather_now"
+        android:nextFocusLeft="@id/navSettings"
+        android:nextFocusRight="@id/navWeather">
+
+        <com.gathin.tvhome.WeatherIconView
+            android:id="@+id/navWeatherIcon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/navWeatherTemp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:duplicateParentState="true"
+            android:textColor="@color/nav_text"
+            android:textSize="14sp"
+            android:fontFamily="@string/font_light"
+            android:includeFontPadding="false" />
+    </LinearLayout>
 
     <!-- Always 12-hour with AM/PM, whatever the TV's 12/24-hour setting (the id predates that). -->
     <TextClock

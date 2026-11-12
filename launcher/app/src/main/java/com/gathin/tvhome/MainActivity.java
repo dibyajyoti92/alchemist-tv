@@ -1766,35 +1766,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * weather_line: the card is reached with Down from the bar's right end. OK or a long press opens the week;
      * Back or leaving the card closes it; Up returns to the bar, Down goes to the dock.
      */
+    /**
+     * The weather lives in the top bar (navWeather): OK opens the full card under it and OK again closes it; Back,
+     * or focus moving on, closes it too. The card itself takes no focus.
+     */
     private void setUpWeatherCard(View card) {
-        card.setOnClickListener(v -> weatherLine.setExpanded(!weatherLine.expanded()));
-        card.setOnLongClickListener(v -> {
-            weatherLine.setExpanded(!weatherLine.expanded());
-            return true;
+        if (navWeather == null) return;
+        weatherLine.attachBarItem(navWeather);
+        navWeather.setOnClickListener(v -> setWeatherOpen(!weatherLine.isOpen()));
+        navWeather.setOnFocusChangeListener((v, focused) -> {
+            if (!focused) setWeatherOpen(false);
         });
-        card.setOnFocusChangeListener((v, focused) -> {
-            if (!focused) weatherLine.setExpanded(false);
-        });
-        card.setOnKeyListener((v, keyCode, event) -> {
+        navWeather.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_BACK:
-                    if (!weatherLine.expanded()) return false;
-                    weatherLine.setExpanded(false);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_UP:
-                    navSettings.requestFocus();
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    focusTile(lastFocused % COLUMNS);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    return true;
-                default:
-                    return false;
+            if (keyCode == KeyEvent.KEYCODE_BACK && weatherLine.isOpen()) {
+                setWeatherOpen(false);
+                return true;
             }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) setWeatherOpen(false);
+            return navKeys.onKey(v, keyCode, event);
         });
+    }
+
+    /** Opens or closes the weather card (the news teaser makes way for it while it's open). */
+    private void setWeatherOpen(boolean on) {
+        if (weatherLine == null) return;
+        weatherLine.setOpen(on);
     }
 
     /** hero_text: the fixed line (46sp, the mockup's 92px) with the greeting above it, 48dp in like the header. */
@@ -2704,7 +2701,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The app library button in the top bar (library_button). */
     private View btnLibraryTop;
     /** alchemist_header's "home", "inputs" and gear; null while the fork header is off. */
-    private View navHome, navInputs, navSettings;
+    private View navHome, navInputs, navSettings, navWeather;
+    /** The top bar's Up and Down: Up stays, Down goes back to the dock. */
+    private View.OnKeyListener navKeys;
     /** switch_row: the row under the dock (null when the switch is off) and its pills, first (nearest the label) first. */
     private LinearLayout switchRow;
     private final List<View> switchPills = new ArrayList<>();
@@ -3302,23 +3301,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         // Left and Right stop at the ends through nextFocus* in header_alchemist; Up has nowhere to go, and
         // Down goes back to the dock tile Up came from.
-        View.OnKeyListener navKeys = (v, keyCode, event) -> {
+        navKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                // From the right end of the bar, Down lands on the weather card (under the clock) when it shows.
-                View card = findViewById(R.id.weatherCard);
-                // The weather card when it hangs right under this item, else the dock.
-                if (card != null && card.isShown() && centerX(v) >= screenLeft(card) && centerX(v) <= screenLeft(card) + card.getWidth()) {
-                    card.requestFocus();
-                } else {
-                    focusTile(lastFocused % COLUMNS);
-                }
+                focusTile(lastFocused % COLUMNS);
                 return true;
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
         };
-        navItems = new View[]{navHome, navApps, navInputs, navRefresh, navSettings};
-        for (View item : navItems) item.setOnKeyListener(navKeys);
+        navWeather = findViewById(R.id.navWeather);
+        navItems = new View[]{navHome, navApps, navInputs, navRefresh, navSettings, navWeather};
+        for (View item : navItems) if (item != navWeather) item.setOnKeyListener(navKeys);   // navWeather: setUpWeatherCard
     }
 
     /**

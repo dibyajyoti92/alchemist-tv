@@ -179,4 +179,5 @@
     <string name="weather_fog" translatable="false">Fog</string>
     <string name="weather_rain" translatable="false">Rain</string>
     <string name="weather_storm" translatable="false">Thunderstorm</string>
+    <string name="weather_now" translatable="false">Weather</string>
 </resources>
