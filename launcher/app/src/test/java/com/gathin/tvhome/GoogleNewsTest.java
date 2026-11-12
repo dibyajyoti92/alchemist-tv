@@ -106,4 +106,15 @@ public class GoogleNewsTest {
         for (GoogleNews.Item it : out) topics.append(it.topic.charAt(0));
         assertEquals("ibgibg", topics.toString());
     }
+
+    @Test public void ingestJsonCarriesThePagesPictureTextAndDescription() throws Exception {
+        GoogleNews.Item a = new GoogleNews.Item("a1", "india", "T", "S", 5, "g");
+        a.image = "https://i/x.jpg";
+        a.text = "words";
+        a.description = "d";
+        JSONObject s = new JSONObject(GoogleNews.ingestJson(Collections.singletonList(a))).getJSONArray("stories").getJSONObject(0);
+        assertEquals("https://i/x.jpg", s.getString("image"));
+        assertEquals("words", s.getString("text"));
+        assertEquals("d", s.getString("description"));
+    }
 }

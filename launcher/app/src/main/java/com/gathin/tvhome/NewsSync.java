@@ -21,6 +21,8 @@ final class NewsSync {
     private static final int PER_TOPIC = 8, PER_ROUND = 10, TIMEOUT_MS = 15_000, FEED_BYTES = 512 * 1024, REPLY_BYTES = 256 * 1024;
     /** Google's article page, where the decoder's signature lives, runs to about 600 KB. */
     private static final int PAGE_BYTES = 1024 * 1024;
+    /** An article page; past this the paragraphs read so far are enough. */
+    private static final int ARTICLE_BYTES = 1536 * 1024;
     private static final String UA = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 
     private NewsSync() {}
@@ -43,7 +45,10 @@ final class NewsSync {
         List<GoogleNews.Item> fresh = GoogleNews.fresh(lists, known, PER_TOPIC, PER_ROUND);
         List<String> sent = new ArrayList<>();
         if (fresh.isEmpty()) return sent;
-        for (GoogleNews.Item it : fresh) it.url = decode(it.id, ua);
+        for (GoogleNews.Item it : fresh) {
+            it.url = decode(it.id, ua);
+            if (!it.url.isEmpty()) readArticle(it, ua);
+        }
         Map<String, String> auth = new HashMap<>(ua);
         auth.put("Authorization", "Bearer " + token);
         try {
@@ -69,6 +74,21 @@ final class NewsSync {
             return url == null ? "" : url;
         } catch (IOException e) {
             return "";
+        }
+    }
+
+    /**
+     * The article's picture, description and text, read from home: some sites (NDTV) block the Worker on Cloudflare but
+     * serve the TV. A page that won't load leaves them empty, and the Worker tries itself.
+     */
+    private static void readArticle(GoogleNews.Item it, Map<String, String> ua) {
+        try {
+            ArticlePage page = ArticlePage.extract(text(Http.get(it.url, ua, TIMEOUT_MS, ARTICLE_BYTES)), it.url);
+            it.image = page.image;
+            it.text = page.text;
+            it.description = page.description;
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "article: " + e.getClass().getSimpleName());
         }
     }
 

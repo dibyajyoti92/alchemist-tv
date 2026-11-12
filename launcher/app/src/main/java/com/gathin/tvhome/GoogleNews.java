@@ -40,6 +40,8 @@ final class GoogleNews {
         final String id, topic, title, source, glink;
         final long published;
         String url = "";
+        /** From the article's own page, read by the TV (ArticlePage). */
+        String image = "", text = "", description = "";
 
         Item(String id, String topic, String title, String source, long published, String glink) {
             this.id = id;
@@ -205,7 +207,8 @@ final class GoogleNews {
         try {
             for (Item it : items) {
                 stories.put(new JSONObject().put("id", it.id).put("topic", it.topic).put("title", it.title)
-                        .put("source", it.source).put("published", it.published).put("glink", it.glink).put("url", it.url));
+                        .put("source", it.source).put("published", it.published).put("glink", it.glink).put("url", it.url)
+                        .put("image", it.image).put("text", it.text).put("description", it.description));
             }
             return new JSONObject().put("stories", stories).toString();
         } catch (JSONException e) {
