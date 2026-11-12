@@ -18,12 +18,17 @@ import java.util.Set;
  */
 final class NewsSync {
     private static final String TAG = "TvHome.News";
-    private static final int PER_TOPIC = 8, PER_ROUND = 10, TIMEOUT_MS = 15_000, FEED_BYTES = 512 * 1024, PAGE_BYTES = 256 * 1024;
+    private static final int PER_TOPIC = 8, PER_ROUND = 10, TIMEOUT_MS = 15_000, FEED_BYTES = 512 * 1024, REPLY_BYTES = 256 * 1024;
+    /** Google's article page, where the decoder's signature lives, runs to about 600 KB. */
+    private static final int PAGE_BYTES = 1024 * 1024;
     private static final String UA = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 
     private NewsSync() {}
 
-    /** Sends the stories whose ids aren't in {@code known}; returns the ids sent, which the caller adds to known. */
+    /**
+     * Sends the stories whose ids aren't in {@code known}; returns the ids sent with their publisher's link, which the
+     * caller adds to known (a story whose link didn't decode goes again next round).
+     */
     static List<String> round(String workerBase, String token, Set<String> known) {
         Map<String, String> ua = Collections.singletonMap("User-Agent", UA);
         List<List<GoogleNews.Item>> lists = new ArrayList<>();
@@ -44,7 +49,7 @@ final class NewsSync {
         try {
             Http.post(workerBase + "/news/ingest", auth, GoogleNews.ingestJson(fresh).getBytes(StandardCharsets.UTF_8),
                     "application/json", TIMEOUT_MS, 64 * 1024);
-            for (GoogleNews.Item it : fresh) sent.add(it.id);
+            for (GoogleNews.Item it : fresh) if (!it.url.isEmpty()) sent.add(it.id);   // undecoded ones are tried again
             Log.i(TAG, "sent " + sent.size() + " stories");
         } catch (IOException e) {
             Log.w(TAG, "ingest: " + e.getMessage());
@@ -59,7 +64,7 @@ final class NewsSync {
             if (sigs == null) return "";
             byte[] reply = Http.post(GoogleNews.BASE + "/_/DotsSplashUi/data/batchexecute", ua,
                     GoogleNews.decoderRequest(id, sigs.ts, sigs.sig).getBytes(StandardCharsets.UTF_8),
-                    "application/x-www-form-urlencoded;charset=UTF-8", TIMEOUT_MS, PAGE_BYTES);
+                    "application/x-www-form-urlencoded;charset=UTF-8", TIMEOUT_MS, REPLY_BYTES);
             String url = GoogleNews.parseDecoded(text(reply));
             return url == null ? "" : url;
         } catch (IOException e) {

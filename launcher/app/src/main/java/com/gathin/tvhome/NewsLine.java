@@ -32,7 +32,7 @@ final class NewsLine {
     }
 
     static final String CACHE = "news.json";
-    private static final String TAG = "TvHome.News", PREFS = "news", SENT = "sent";
+    private static final String TAG = "TvHome.News", PREFS = "news", SENT = "sent_v2";   // v2: v1 also held ids sent without a link
     private static final long REFRESH_MS = 30 * 60_000L;
     private static final int TIMEOUT_MS = 15_000, MAX_BYTES = 512 * 1024, SENT_KEEP = 400;
 
@@ -94,7 +94,6 @@ final class NewsLine {
             try {
                 SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 Set<String> known = new HashSet<>(prefs.getStringSet(SENT, Collections.<String>emptySet()));
-                for (NewsFeed.Story s : stories) known.add(s.id);
                 List<String> sent = NewsSync.round(base, token, known);
                 if (!sent.isEmpty()) remember(prefs, sent);
                 reply = new String(Http.get(base + "/news", Collections.singletonMap("Authorization", "Bearer " + token),

@@ -1806,6 +1806,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             startActivity(new Intent(this, NewsActivity.class).putExtra(NewsActivity.STORY_ID, newsStories.get(newsIndex).id));
         });
         newsTeaser.setOnFocusChangeListener((v, focused) -> {
+            if (focused && !newsFocusAsked) {
+                // Appearing with nothing focused yet (Home's first start) handed it focus: it belongs on the dock.
+                focusTile(lastFocused % COLUMNS);
+                return;
+            }
+            newsFocusAsked = false;
             newsHint.setText(getString(R.string.news_hint, newsStories.size()));
             newsHint.setVisibility(focused ? View.VISIBLE : View.GONE);
             showNews(false);   // the bar stops filling while it has focus, and starts again after
@@ -2413,9 +2419,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 // Up goes to what sits above the tile: Now Playing's buttons over the left tiles, the top bar's
                 // items over the rest (nearest by horizontal centre).
                 View tile = grid.getLayoutManager() == null ? null : grid.getLayoutManager().findViewByPosition(position);
+                // The news headline sits between the dock and the bar: it wins for the tiles under it.
                 View above = tile == null || navItems == null ? null
-                        : nearestByX(centerX(tile), nowPlayingShown ? npButtons : new View[0], navItems,
-                                newsTeaser == null ? new View[0] : new View[]{newsTeaser});
+                        : under(newsTeaser, tile) ? newsTeaser
+                        : nearestByX(centerX(tile), nowPlayingShown ? npButtons : new View[0], navItems);
+                if (above == newsTeaser) newsFocusAsked = true;
                 if (above != null) {
                     if (indexOf(npButtons, above) >= 0 || above == newsTeaser) nowPlayingReturn = position;
                     above.requestFocus();
@@ -2535,6 +2543,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         return best;
+    }
+
+    /** {@code target} is shown and spans {@code v}'s horizontal centre. */
+    private static boolean under(View target, View v) {
+        return target != null && target.isShown() && centerX(v) >= screenLeft(target)
+                && centerX(v) <= screenLeft(target) + target.getWidth();
     }
 
     private static float centerX(View v) {
@@ -2849,6 +2863,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final List<View> newsBars = new ArrayList<>();
     private List<NewsFeed.Story> newsStories = new ArrayList<>();
     private int newsIndex;
+    /** Set just before a key moves focus to the headline, so focus it didn't ask for goes back to the dock. */
+    private boolean newsFocusAsked;
     private android.animation.ObjectAnimator newsBarFill;
     private static final long NEWS_STEP_MS = 12_000;
     private static final int NEWS_BARS = 6;
@@ -3460,9 +3476,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 // The news headline when it sits under this item, else the dock.
-                if (newsTeaser != null && newsTeaser.isShown() && centerX(v) >= screenLeft(newsTeaser)
-                        && centerX(v) <= screenLeft(newsTeaser) + newsTeaser.getWidth()) {
+                if (under(newsTeaser, v)) {
                     nowPlayingReturn = lastFocused % COLUMNS;
+                    newsFocusAsked = true;
                     newsTeaser.requestFocus();
                 } else {
                     focusTile(lastFocused % COLUMNS);
