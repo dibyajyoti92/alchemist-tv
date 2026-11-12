@@ -22,6 +22,9 @@ android {
         resValue 'string', 'wallhaven_key', localProps.getProperty('wallhaven.key', '').trim()
         // Alchemist fork: the PIN that unlocks the NSFW Wallhaven mode, also only in local.properties (nsfw.pin=...).
         resValue 'string', 'nsfw_pin', localProps.getProperty('nsfw.pin', '').trim()
+        // Alchemist fork: the owner's Cloudflare Worker (news summaries), also only in local.properties (voice.url, voice.token).
+        resValue 'string', 'worker_url', localProps.getProperty('voice.url', '').trim()
+        resValue 'string', 'worker_token', localProps.getProperty('voice.token', '').trim()
     }
 
     buildTypes {

@@ -767,6 +767,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
 
         if (weatherLine != null) setUpWeatherCard(findViewById(R.id.weatherCard));
+        if (cfg.alchemistHeader && !getString(R.string.worker_url).isEmpty() && !getString(R.string.worker_token).isEmpty()) setUpNews();
 
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
@@ -949,6 +950,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sky.update();
         wallpaperPlayer.start();
         if (weatherLine != null) weatherLine.start();
+        if (newsLine != null) {
+            newsLine.start();
+            scheduleNews();
+        }
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && diya != null) {
             diya.start();
@@ -1122,6 +1127,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
         if (weatherLine != null) weatherLine.stop();
+        if (newsLine != null) {
+            newsLine.stop();
+            handler.removeCallbacks(newsStep);
+        }
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
@@ -1185,6 +1194,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         unregisterReceiver(packageReceiver);
         wallpaperPlayer.close();
         if (weatherLine != null) weatherLine.close();
+        if (newsLine != null) newsLine.close();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         if (tim != null) tim.unregisterCallback(inputCallback);
@@ -1766,6 +1776,132 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * weather_line: the card is reached with Down from the bar's right end. OK or a long press opens the week;
      * Back or leaving the card closes it; Up returns to the bar, Down goes to the dock.
      */
+    // ---- news (Alchemist fork) ------------------------------------------------------------------------------------
+
+    private void setUpNews() {
+        newsTeaser = findViewById(R.id.newsTeaser);
+        newsScrim = findViewById(R.id.newsScrim);
+        newsHeadline = findViewById(R.id.newsHeadline);
+        newsMeta = findViewById(R.id.newsMeta);
+        newsHint = findViewById(R.id.newsHint);
+        LinearLayout bars = findViewById(R.id.newsBars);
+        for (int i = 0; i < NEWS_BARS; i++) {
+            View bar = new View(this);
+            bar.setBackground(getDrawable(R.drawable.bg_news_bar).mutate());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            if (i < NEWS_BARS - 1) lp.setMarginEnd((int) (4 * density));
+            bars.addView(bar, lp);
+            newsBars.add(bar);
+        }
+        newsLine = new NewsLine(this, getString(R.string.worker_url), getString(R.string.worker_token), rotation -> {
+            String current = newsIndex < newsStories.size() ? newsStories.get(newsIndex).id : "";
+            newsStories = rotation;
+            newsIndex = 0;
+            for (int i = 0; i < rotation.size(); i++) if (rotation.get(i).id.equals(current)) newsIndex = i;
+            showNews(false);
+            updateNews();
+        });
+        newsTeaser.setOnClickListener(v -> {
+            if (newsStories.isEmpty()) return;
+            startActivity(new Intent(this, NewsActivity.class).putExtra(NewsActivity.STORY_ID, newsStories.get(newsIndex).id));
+        });
+        newsTeaser.setOnFocusChangeListener((v, focused) -> {
+            newsHint.setText(getString(R.string.news_hint, newsStories.size()));
+            newsHint.setVisibility(focused ? View.VISIBLE : View.GONE);
+            showNews(false);   // the bar stops filling while it has focus, and starts again after
+            scheduleNews();
+        });
+        newsTeaser.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN || newsStories.isEmpty()) return false;
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    boolean next = (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != rtlAppGrid;
+                    newsIndex = (newsIndex + (next ? 1 : newsStories.size() - 1)) % newsStories.size();
+                    showNews(true);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP: {
+                    View up = navItems == null ? null : nearestByX(centerX(v), navItems);
+                    if (up != null) up.requestFocus();
+                    return true;
+                }
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    focusTile(nowPlayingReturn);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+    }
+
+    /** The headline shows with stories, outside the screensaver, and while the weather card is closed. */
+    private void updateNews() {
+        if (newsTeaser == null) return;
+        boolean show = !newsStories.isEmpty() && !ambientIdle && (weatherLine == null || !weatherLine.isOpen());
+        if (!show && newsTeaser.isFocused()) {
+            View to = navWeather != null && navWeather.isShown() ? navWeather : navHome;
+            if (to != null) to.requestFocus();
+        }
+        newsTeaser.setVisibility(show ? View.VISIBLE : View.GONE);
+        newsScrim.setVisibility(show ? View.VISIBLE : View.GONE);
+        scheduleNews();
+    }
+
+    private boolean canRotateNews() {
+        return resumed && newsTeaser != null && newsTeaser.isShown() && !newsTeaser.isFocused() && newsStories.size() > 1;
+    }
+
+    private void scheduleNews() {
+        handler.removeCallbacks(newsStep);
+        if (newsLine != null) handler.postDelayed(newsStep, NEWS_STEP_MS);
+    }
+
+    /** Fills the headline, its meta line and the six bars for the current story. */
+    private void showNews(boolean fade) {
+        if (newsStories.isEmpty()) return;
+        NewsFeed.Story s = newsStories.get(newsIndex);
+        Runnable fill = () -> {
+            newsHeadline.setText(s.title);
+            String meta = NewsFeed.label(s.topic) + (s.source.isEmpty() ? "" : " · " + s.source) + " · "
+                    + NewsFeed.age(s.published, System.currentTimeMillis() / 1000);
+            newsMeta.setText(meta);
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(NewsFeed.color(s.topic));
+            int d = (int) (6 * density);
+            dot.setSize(d, d);
+            newsMeta.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+        };
+        if (fade && animations && !reducedMotion) {
+            newsHeadline.animate().cancel();
+            newsHeadline.animate().alpha(0f).setDuration(125).withEndAction(() -> {
+                fill.run();
+                newsHeadline.animate().alpha(1f).setDuration(125).start();
+            }).start();
+        } else {
+            fill.run();
+        }
+        int slot = newsIndex % NEWS_BARS, shown = Math.min(NEWS_BARS, newsStories.size());
+        if (newsBarFill != null) newsBarFill.cancel();
+        for (int i = 0; i < NEWS_BARS; i++) {
+            View bar = newsBars.get(i);
+            bar.setVisibility(i < shown ? View.VISIBLE : View.INVISIBLE);
+            android.graphics.drawable.Drawable clip = ((android.graphics.drawable.LayerDrawable) bar.getBackground())
+                    .findDrawableByLayerId(android.R.id.progress);
+            if (i != slot) {
+                clip.setLevel(i < slot ? 10_000 : 0);
+                continue;
+            }
+            boolean filling = canRotateNews() && animations && !reducedMotion;
+            clip.setLevel(filling ? 0 : 10_000);
+            if (filling) {
+                newsBarFill = android.animation.ObjectAnimator.ofInt(clip, "level", 0, 10_000).setDuration(NEWS_STEP_MS);
+                newsBarFill.setInterpolator(new android.view.animation.LinearInterpolator());
+                newsBarFill.start();
+            }
+        }
+    }
+
     /**
      * The weather lives in the top bar (navWeather): OK opens the full card under it and OK again closes it; Back,
      * or focus moving on, closes it too. The card itself takes no focus.
@@ -1792,6 +1928,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void setWeatherOpen(boolean on) {
         if (weatherLine == null) return;
         weatherLine.setOpen(on);
+        updateNews();
     }
 
     /** hero_text: the fixed line (46sp, the mockup's 92px) with the greeting above it, 48dp in like the header. */
@@ -2277,9 +2414,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 // items over the rest (nearest by horizontal centre).
                 View tile = grid.getLayoutManager() == null ? null : grid.getLayoutManager().findViewByPosition(position);
                 View above = tile == null || navItems == null ? null
-                        : nearestByX(centerX(tile), nowPlayingShown ? npButtons : new View[0], navItems);
+                        : nearestByX(centerX(tile), nowPlayingShown ? npButtons : new View[0], navItems,
+                                newsTeaser == null ? new View[0] : new View[]{newsTeaser});
                 if (above != null) {
-                    if (indexOf(npButtons, above) >= 0) nowPlayingReturn = position;
+                    if (indexOf(npButtons, above) >= 0 || above == newsTeaser) nowPlayingReturn = position;
                     above.requestFocus();
                     grid.playSoundEffect(SoundEffectConstants.NAVIGATION_UP);
                     return true;
@@ -2704,6 +2842,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View navHome, navInputs, navSettings, navWeather;
     /** The top bar's Up and Down: Up stays, Down goes back to the dock. */
     private View.OnKeyListener navKeys;
+    /** The rotating news headline (Alchemist fork); null without the Worker's address and token. */
+    private NewsLine newsLine;
+    private View newsTeaser, newsScrim;
+    private TextView newsHeadline, newsMeta, newsHint;
+    private final List<View> newsBars = new ArrayList<>();
+    private List<NewsFeed.Story> newsStories = new ArrayList<>();
+    private int newsIndex;
+    private android.animation.ObjectAnimator newsBarFill;
+    private static final long NEWS_STEP_MS = 12_000;
+    private static final int NEWS_BARS = 6;
+    private final Runnable newsStep = () -> {
+        if (canRotateNews()) {
+            newsIndex = (newsIndex + 1) % newsStories.size();
+            showNews(true);
+        }
+        scheduleNews();
+    };
     /** switch_row: the row under the dock (null when the switch is off) and its pills, first (nearest the label) first. */
     private LinearLayout switchRow;
     private final List<View> switchPills = new ArrayList<>();
@@ -3304,7 +3459,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         navKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusTile(lastFocused % COLUMNS);
+                // The news headline when it sits under this item, else the dock.
+                if (newsTeaser != null && newsTeaser.isShown() && centerX(v) >= screenLeft(newsTeaser)
+                        && centerX(v) <= screenLeft(newsTeaser) + newsTeaser.getWidth()) {
+                    nowPlayingReturn = lastFocused % COLUMNS;
+                    newsTeaser.requestFocus();
+                } else {
+                    focusTile(lastFocused % COLUMNS);
+                }
                 return true;
             }
             return keyCode == KeyEvent.KEYCODE_DPAD_UP;
@@ -3541,6 +3703,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void enterAmbient() {
         ambientIdle = true;
+        updateNews();
         ambientImage.setImageBitmap(wallpaperPlayer.currentBitmap());
         placeAmbient(false);
         ambientLayer.bringToFront();   // above views added after the layout, like the wallpaper caption
@@ -3580,6 +3743,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void exitAmbient(boolean animate) {
         if (!ambientIdle) return;
         ambientIdle = false;
+        updateNews();
         ambientLayer.animate().cancel();
         ambientLayer.animate().alpha(0f).setDuration(animate && animations && !reducedMotion ? 300 : 0).withEndAction(() -> {
             if (!ambientIdle) {

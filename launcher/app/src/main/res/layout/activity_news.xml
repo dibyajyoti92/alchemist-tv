@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alchemist fork: the full-screen news deck (NewsActivity), as the approved mockup
+     docs/superpowers/specs/2026-11-12-news-mockups/deck.jpg. Sizes are the mockup's 1920x1080 pixels halved. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/newsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:focusable="true"
+    android:focusableInTouchMode="true">
+
+    <ImageView
+        android:id="@+id/newsBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:alpha="0.38"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/newsTint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="26dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:text="@string/news_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_medium"
+            android:includeFontPadding="false" />
+
+        <LinearLayout
+            android:id="@+id/newsChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <TextClock
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="34dp"
+        android:layout_marginEnd="48dp"
+        android:format12Hour="h:mm a"
+        android:format24Hour="h:mm a"
+        android:textAllCaps="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:fontFamily="@string/font_light"
+        android:includeFontPadding="false" />
+
+    <ImageView
+        android:id="@+id/newsPhoto"
+        android:layout_width="410dp"
+        android:layout_height="340dp"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="95dp"
+        android:background="@drawable/bg_news_photo"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:id="@+id/newsStory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="500dp"
+        android:layout_marginTop="106dp"
+        android:layout_marginEnd="48dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/newsStoryTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:textColor="#FFFFFFFF"
+            android:textSize="27sp"
+            android:lineSpacingMultiplier="1.05"
+            android:fontFamily="@string/font_medium"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/newsStoryMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="11dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#B3FFFFFF"
+            android:textSize="12sp"
+            android:drawablePadding="6dp"
+            android:fontFamily="@string/font_light"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/newsStorySummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:maxLines="8"
+            android:ellipsize="end"
+            android:textColor="#EBFFFFFF"
+            android:textSize="14sp"
+            android:lineSpacingMultiplier="1.5"
+            android:fontFamily="@string/font_light" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/newsFoot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="500dp"
+        android:layout_marginBottom="60dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/newsCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#B3FFFFFF"
+            android:textSize="12sp"
+            android:fontFamily="@string/font_light" />
+
+        <LinearLayout
+            android:id="@+id/newsDeckBars"
+            android:layout_width="210dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="7dp"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:text="@string/news_keys"
+            android:textColor="#99FFFFFF"
+            android:textSize="11sp"
+            android:fontFamily="@string/font_light" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/newsQrBox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="48dp"
+        android:layout_marginBottom="60dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="invisible">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="9dp"
+            android:gravity="end"
+            android:text="@string/news_scan"
+            android:textColor="#BFFFFFFF"
+            android:textSize="11sp"
+            android:fontFamily="@string/font_light" />
+
+        <ImageView
+            android:id="@+id/newsQr"
+            android:layout_width="75dp"
+            android:layout_height="75dp"
+            android:padding="5dp"
+            android:background="@drawable/bg_news_qr"
+            android:scaleType="fitCenter"
+            android:contentDescription="@string/news_scan" />
+    </LinearLayout>
+</FrameLayout>

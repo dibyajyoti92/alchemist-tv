@@ -550,6 +550,75 @@
 
     <!-- weather_line (Alchemist fork): the weather card, right-aligned under the header's clock (48dp from the
          edge like the header, 8dp below the clock). An overlay, so it doesn't move the dock. -->
+        <!-- Alchemist fork: the rotating news headline (NewsLine), top right where the weather card used to hang. A soft
+         scrim behind it instead of a box; the item's padding holds the focus ring. -->
+    <View
+        android:id="@+id/newsScrim"
+        android:layout_width="460dp"
+        android:layout_height="230dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_news_scrim"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/newsTeaser"
+        android:layout_width="344dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="72dp"
+        android:layout_marginEnd="36dp"
+        android:padding="12dp"
+        android:orientation="vertical"
+        android:background="@drawable/nav_item_bg"
+        android:focusable="true"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/newsHeadline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textColor="#FFFFFFFF"
+            android:textSize="17sp"
+            android:lineSpacingMultiplier="1.1"
+            android:fontFamily="@string/font_regular"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/newsMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#D9FFFFFF"
+            android:textSize="12sp"
+            android:drawablePadding="6dp"
+            android:fontFamily="@string/font_regular"
+            android:includeFontPadding="false" />
+
+        <LinearLayout
+            android:id="@+id/newsBars"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/newsHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="#A6FFFFFF"
+            android:textSize="11sp"
+            android:fontFamily="@string/font_light"
+            android:includeFontPadding="false"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <include
         layout="@layout/weather_card"
         android:layout_width="252dp"

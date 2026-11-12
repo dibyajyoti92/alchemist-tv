@@ -180,4 +180,10 @@
     <string name="weather_rain" translatable="false">Rain</string>
     <string name="weather_storm" translatable="false">Thunderstorm</string>
     <string name="weather_now" translatable="false">Weather</string>
+    <string name="news_hint" translatable="false">OK to read · %1$d stories</string>
+    <string name="news_title" translatable="false">News</string>
+    <string name="news_keys" translatable="false">Left / Right: next story · Up: topics · Back: Home</string>
+    <string name="news_scan" translatable="false">Scan to read\nthe full story\non your phone</string>
+    <string name="news_count" translatable="false">%1$d of %2$d</string>
+    <string name="news_all" translatable="false">All</string>
 </resources>
