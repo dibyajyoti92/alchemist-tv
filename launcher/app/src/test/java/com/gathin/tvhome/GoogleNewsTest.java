@@ -93,4 +93,17 @@ public class GoogleNewsTest {
         assertEquals("g", s.getString("glink"));
         assertEquals(new String("T".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8), s.getString("title"));
     }
+
+    @Test public void freshTakesTopicsInTurnsSoNoTopicIsStarved() {
+        List<List<GoogleNews.Item>> lists = new java.util.ArrayList<>();
+        for (String t : new String[]{"india", "business", "gaming"}) {
+            List<GoogleNews.Item> l = new java.util.ArrayList<>();
+            for (int i = 0; i < 8; i++) l.add(new GoogleNews.Item(t + i, t, t + " story " + i, "S", 1, "g"));
+            lists.add(l);
+        }
+        List<GoogleNews.Item> out = GoogleNews.fresh(lists, Collections.<String>emptySet(), 8, 6);
+        StringBuilder topics = new StringBuilder();
+        for (GoogleNews.Item it : out) topics.append(it.topic.charAt(0));
+        assertEquals("ibgibg", topics.toString());
+    }
 }

@@ -171,16 +171,28 @@ final class GoogleNews {
         }
     }
 
-    /** New stories to send: each topic's top {@code perTopic}, minus known ids and repeated titles (the first keeps one). */
+    /**
+     * New stories to send: each topic's top {@code perTopic}, minus known ids and repeated titles (the first topic keeps
+     * one), taken a rank at a time across the topics so a busy topic can't crowd the others out of {@code max}.
+     */
     static List<Item> fresh(List<List<Item>> lists, Set<String> known, int perTopic, int max) {
         Set<String> seen = new HashSet<>();
-        List<Item> out = new ArrayList<>();
+        List<List<Item>> kept = new ArrayList<>();
         for (List<Item> list : lists) {
+            List<Item> k = new ArrayList<>();
             for (int i = 0; i < Math.min(perTopic, list.size()); i++) {
                 Item it = list.get(i);
                 String t = it.title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
                 if (known.contains(it.id) || !seen.add(t)) continue;
-                out.add(it);
+                k.add(it);
+            }
+            kept.add(k);
+        }
+        List<Item> out = new ArrayList<>();
+        for (int rank = 0; rank < perTopic; rank++) {
+            for (List<Item> k : kept) {
+                if (rank >= k.size()) continue;
+                out.add(k.get(rank));
                 if (out.size() == max) return out;
             }
         }

@@ -47,6 +47,10 @@ public class NewsActivity extends Activity {
     private final List<TextView> chips = new ArrayList<>();
     private final List<ImageView> deckBars = new ArrayList<>();
     private int index;
+    /** The story on screen: image and QR loads for any other one stop before downloading or decoding. */
+    private volatile NewsFeed.Story want;
+    /** The topic chip that filtered the deck ("all" at first); focusing it again keeps your place. */
+    private String filter = "all";
     private float density;
     private ImageView bg, photo, qr;
     private View tint, qrBox, story, root;
@@ -99,16 +103,14 @@ public class NewsActivity extends Activity {
             chip.setText("all".equals(key) ? getString(R.string.news_all) : NewsFeed.label(key));
             chip.setTag(key);
             chip.setOnFocusChangeListener((v, focused) -> {
-                if (!focused) return;
-                shown = NewsFeed.byTopic(all, (String) v.getTag());
+                if (!focused || v.getTag().equals(filter)) return;
+                filter = (String) v.getTag();
+                shown = NewsFeed.byTopic(all, filter);
                 index = 0;
                 show();
             });
             row.addView(chip);
             chips.add(chip);
-        }
-        for (int i = 0; i < chips.size(); i++) {
-            chips.get(i).setNextFocusLeftId(chips.get(Math.max(0, i - 1)).getId());
         }
     }
 
@@ -157,15 +159,14 @@ public class NewsActivity extends Activity {
 
     /** The chip for the topic on show: "All" while every story is shown. */
     private int currentChip() {
-        if (shown.size() == all.size()) return 0;
-        String topic = shown.isEmpty() ? "" : shown.get(0).topic;
-        for (int i = 0; i < chips.size(); i++) if (topic.equals(chips.get(i).getTag())) return i;
+        for (int i = 0; i < chips.size(); i++) if (filter.equals(chips.get(i).getTag())) return i;
         return 0;
     }
 
     private void show() {
         if (shown.isEmpty()) return;
         NewsFeed.Story s = shown.get(index);
+        want = s;
         title.setText(s.title);
         meta.setText(NewsFeed.label(s.topic) + (s.source.isEmpty() ? "" : " · " + s.source) + " · "
                 + NewsFeed.age(s.published, System.currentTimeMillis() / 1000));
@@ -210,9 +211,12 @@ public class NewsActivity extends Activity {
 
     private void loadPhoto(NewsFeed.Story s) {
         images.execute(() -> {
+            if (want != s) return;   // flipped on before this load started
             Bitmap b = null;
             try {
-                b = decode(Http.get(s.image, Collections.<String, String>emptyMap(), 15_000, IMAGE_BYTES));
+                byte[] bytes = Http.get(s.image, Collections.<String, String>emptyMap(), 15_000, IMAGE_BYTES);
+                if (want != s) return;
+                b = decode(bytes);
             } catch (IOException | OutOfMemoryError ignored) {
                 // no picture: the dark panel stays
             }
@@ -236,6 +240,7 @@ public class NewsActivity extends Activity {
         if (cached != null) return;
         String base = getString(R.string.worker_url).replaceAll("/+$", ""), token = getString(R.string.worker_token);
         images.execute(() -> {
+            if (want != s) return;
             Bitmap b = null;
             try {
                 byte[] gif = Http.get(base + "/news/qr?id=" + URLEncoder.encode(s.id, "UTF-8"),
