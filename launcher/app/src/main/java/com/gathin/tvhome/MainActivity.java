@@ -1130,6 +1130,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (newsLine != null) {
             newsLine.stop();
             handler.removeCallbacks(newsStep);
+            handler.removeCallbacks(newsFillTick);
         }
         stopAmbientAnimation();
         hero.animate().cancel();
@@ -1888,7 +1889,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             fill.run();
         }
         int slot = newsIndex % NEWS_BARS, shown = Math.min(NEWS_BARS, newsStories.size());
-        if (newsBarFill != null) newsBarFill.cancel();
+        handler.removeCallbacks(newsFillTick);
         for (int i = 0; i < NEWS_BARS; i++) {
             View bar = newsBars.get(i);
             bar.setVisibility(i < shown ? View.VISIBLE : View.INVISIBLE);
@@ -1901,9 +1902,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             boolean filling = canRotateNews() && animations && !reducedMotion;
             clip.setLevel(filling ? 0 : 10_000);
             if (filling) {
-                newsBarFill = android.animation.ObjectAnimator.ofInt(clip, "level", 0, 10_000).setDuration(NEWS_STEP_MS);
-                newsBarFill.setInterpolator(new android.view.animation.LinearInterpolator());
-                newsBarFill.start();
+                newsFillClip = clip;
+                newsFillStep = 0;
+                handler.postDelayed(newsFillTick, NEWS_FILL_MS);
             }
         }
     }
@@ -2865,7 +2866,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private int newsIndex;
     /** Set just before a key moves focus to the headline, so focus it didn't ask for goes back to the dock. */
     private boolean newsFocusAsked;
-    private android.animation.ObjectAnimator newsBarFill;
+    /**
+     * The current story's bar fills a step a second, not every frame: a smooth fill kept Home redrawing ~45 times a
+     * second on an idle screen.
+     */
+    private static final long NEWS_FILL_MS = 1_000;
+    private android.graphics.drawable.Drawable newsFillClip;
+    private int newsFillStep;
+    private final Runnable newsFillTick = new Runnable() {
+        @Override
+        public void run() {
+            int steps = (int) (NEWS_STEP_MS / NEWS_FILL_MS);
+            newsFillStep++;
+            newsFillClip.setLevel(Math.min(10_000, newsFillStep * 10_000 / steps));
+            if (newsFillStep < steps) handler.postDelayed(this, NEWS_FILL_MS);
+        }
+    };
     private static final long NEWS_STEP_MS = 12_000;
     private static final int NEWS_BARS = 6;
     private final Runnable newsStep = () -> {

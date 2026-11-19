@@ -164,7 +164,7 @@ final class WeatherLine {
 
     private void animate(boolean on) {
         icon.setAnimating(on);
-        if (barIcon != null) barIcon.setAnimating(on);
+        // The top bar's icon stays still: its loop redrew Home ~30 times a second for a 18 dp icon. The open card animates.
         for (WeatherIconView row : rowIcons) row.setAnimating(on && expanded);   // hidden rows stay still
     }
 
