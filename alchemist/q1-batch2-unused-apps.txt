@@ -1,0 +1,10 @@
+# OnePlus TV Q1 (Oneplus_Dosa_IN), Android TV 11 - batch 2: apps the first owner did not use: ask before applying
+# Undo: TV_HOST=<tv ip> tools/restore.sh alchemist/q1-batch2-unused-apps.txt
+com.google.android.youtube.tvmusic   # YouTube Music
+com.google.android.videos            # Google TV / Play Movies
+com.google.android.play.games        # Google Play Games
+com.oneplus.tv.btspeaker             # Bluetooth speaker mode
+net.oneplus.weather                  # Weather
+oneplus.smarthome                    # Smart Home control
+com.heytap.tv.camera                 # Camera app
+com.jiostb.jiogames                  # JioGames preload

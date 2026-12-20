@@ -1,0 +1,9 @@
+# OnePlus TV Q1 (Oneplus_Dosa_IN), Android TV 11 (API 30), firmware RTM5.220609.299 - batch 1: ads and telemetry
+# Undo: TV_HOST=<tv ip> tools/restore.sh alchemist/q1-batch1-ads-telemetry.txt
+com.google.android.feedback          # Google feedback agent
+com.heytap.mcs                       # HeyTap push messaging / tracking
+android.autoinstalls.config.OnePlus  # Play auto-installs config
+com.google.android.tvrecommendations # Stock home recommendation rows
+com.oneplus.tv.launcher              # OxygenPlay content page (not the Home launcher here)
+com.oneplus.tv.imagewall             # Image wall
+com.oneplus.tv.userguide             # Built-in user guide
